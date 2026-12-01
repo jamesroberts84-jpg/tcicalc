@@ -16,7 +16,7 @@
   --band: rgba(58, 209, 230, 0.10); --ghost: #3a4750;
   --warn-bg: #3a2d10; --warn-ink: #f5d58a; --err-bg: #3d1a1a; --err-ink: #f4b4b4;
   --s1: #3ad1e6; --s2: #f0b43c; --s3: #b48cff; --s4: #ff8fc8;
-  --cp: #ff5a5a; --ce: #3ee37f; --peri: #6fa8ff; --run: #3ad1e6; --bis: #f0b43c; --ce50: #f0b43c;
+  --cp: #ff5a5a; --ce: #3ee37f; --peri: #6fa8ff; --run: #3ad1e6; --bis: #f0b43c; --ce50: #f0b43c; --fat: #e8c98a;
   --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Manrope", system-ui, sans-serif;
   --font-num: "Manrope", system-ui, sans-serif;
@@ -1191,7 +1191,7 @@ function openAnim(runsIn, opener) {
   const runs = (Array.isArray(runsIn) ? runsIn : [runsIn]).filter(r => results[r.id] && !results[r.id].error);
   if (!runs.length) return;
   const multi = runs.length > 1, D = dur(), ctop = scales.conc;
-  const VB = { w: 1100, h: 600 }, CY = 330, SMAX = 250;
+  const VB = { w: 1330, h: 600 }, CY = 330, SMAX = 250;
   // one litres-to-pixels scale across every panel shown, so tank sizes compare between models
   const vmax = Math.max(...runs.map(r => { const p = results[r.id].p; return Math.max(p.V1, p.V2, p.V3); }));
   const side = v => SMAX * Math.sqrt(v / vmax);
@@ -1218,6 +1218,7 @@ function openAnim(runsIn, opener) {
       <text id="${I('c-' + key)}" x="${b.cx}" y="${b.y + b.s + 62}" text-anchor="middle" class="t-big"></text>
       <text id="${I('m-' + key)}" x="${b.cx}" y="${b.y + b.s + 80}" text-anchor="middle" class="t-val"></text>
     </g>`;
+    const figure = personFigure(r, I);
     const html = `<section class="anim-panel" aria-label="${esc(r.name)}">
       ${multi ? `<div class="ap-head"><h3>${esc(r.name)} <span>${MODELS[r.model].label} · ${isManual(r) ? 'bolus/infusion' : r.mode === 'effect' ? 'effect-site' : 'plasma'} · ${patientOf(r).age} y, ${patientOf(r).weight} kg${r.patient ? ' (own patient)' : ''}</span></h3><span class="ap-target" id="${I('tg')}"></span></div>` : ''}
       <div class="anim-stage"><svg viewBox="0 0 ${VB.w} ${VB.h}" role="img" aria-label="${esc(r.name)}: animated compartment model showing drug moving between V1, V2, V3, the effect site and elimination">
@@ -1251,9 +1252,32 @@ function openAnim(runsIn, opener) {
       <text x="${(v1.x + v1.s + v3.x) / 2}" y="${CY - 12}" text-anchor="middle" class="t-name">Q3 <tspan class="t-val">${p.Q3.toFixed(2)} L/min</tspan></text>
       <text id="${I('l-q3')}" x="${(v1.x + v1.s + v3.x) / 2}" y="${CY + 24}" text-anchor="middle" class="t-val"></text>
       ${tank('v2', v2)}${tank('v1', v1)}${tank('v3', v3)}
+      ${figure}
       </svg></div></section>`;
     return { r, k, p, o, I, T, B, html, off: { inf: 0, cl: 0, ke: 0, q2: 0, q3: 0 }, showBis: !p.opioid && (r.model === 'eleveld' || state.bisAll),
       fscale: p.opioid ? p.meac * 3 : 20 }; // flow size that counts as "large" for this drug
+  }
+
+  // a little person beside the tanks: head = effect site, central vessels = V1, boxy lean body = V2, outer padding = V3 (fat);
+  // the padding grows with BMI. Each layer glows brighter as its concentration rises (same full scale as the tanks).
+  function personFigure(r, I) {
+    const pt = patientOf(r), bmi = +pt.weight / (+pt.height / 100) ** 2;
+    const pad = Math.max(3, Math.min(60, 4 + (bmi - 18) * 2.2));
+    const cx = 1170, y0 = 60, R = (x, y, w, h, rx) => `<rect x="${(cx + x).toFixed(1)}" y="${(y0 + y).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${rx.toFixed(1)}"/>`;
+    const grow = (x, y, w, h, g, rx) => R(x - g, y - g * 0.5, w + 2 * g, h + g * 0.9, rx + g);
+    const lean = [[-12, 58, 24, 26], [-55, 80, 110, 222], [-89, 86, 28, 206], [61, 86, 28, 206], [-49, 298, 43, 208], [6, 298, 43, 208]];
+    const v2s = lean.map(([x, y, w, h]) => R(x, y, w, h, 5)).join('');
+    const v3s = [grow(-12, 58, 24, 26, pad * 0.35, 6), grow(-55, 80, 110, 222, pad, 12), grow(-89, 86, 28, 206, pad * 0.6, 8), grow(61, 86, 28, 206, pad * 0.6, 8),
+      grow(-49, 298, 43, 208, pad * 0.7, 8), grow(6, 298, 43, 208, pad * 0.7, 8),
+      `<ellipse cx="${cx}" cy="${y0 + 215}" rx="${(55 + pad * 1.5).toFixed(1)}" ry="${(72 + pad * 0.5).toFixed(1)}"/>`].join('');
+    const v1s = [R(-8, 56, 16, 246, 6), R(-80, 94, 160, 11, 5), R(-80, 94, 11, 186, 5), R(69, 94, 11, 186, 5), R(-34, 288, 68, 13, 6), R(-33, 288, 11, 208, 5), R(22, 288, 11, 208, 5)].join('');
+    const head = `<circle cx="${cx}" cy="${y0 + 30}" r="30"/>`;
+    const layer = (key, shapes, col) => `<g fill="none" stroke="${col}" stroke-width="3" stroke-opacity="0.75" stroke-linejoin="round">${shapes}</g><g fill="var(--plot)">${shapes}</g><g id="${I('pf-' + key)}" fill="${col}" fill-opacity="0.06">${shapes}</g>`;
+    const lg = (y, col, name, sub) => `<rect x="1006" y="${y - 10}" width="12" height="12" rx="3" fill="${col}" fill-opacity="0.8"/><text x="1024" y="${y}" class="t-val"><tspan class="t-name">${name}</tspan> ${sub}</text>`;
+    return `<g class="person" aria-hidden="true">
+      ${layer('v3', v3s, 'var(--fat)')}${layer('v2', v2s, 'var(--peri)')}${layer('v1', v1s, 'var(--cp)')}${layer('b', head, 'var(--ce)')}
+      </g>
+      <g aria-hidden="true"><text x="1006" y="22" class="t-name">Patient · BMI ${bmi.toFixed(1)}</text>${lg(24 + 18, 'var(--ce)', 'Head', 'effect site')}${lg(42 + 18, 'var(--cp)', 'Vessels', 'V1')}${lg(60 + 18, 'var(--peri)', 'Lean body', 'V2')}${lg(78 + 18, 'var(--fat)', 'Fat', 'V3')}</g>`;
   }
 
   const panels = runs.map(panel);
@@ -1291,6 +1315,8 @@ function openAnim(runsIn, opener) {
     const fa = a => (a / mdiv).toFixed(mdiv > 1 ? 1 : 0);
     const setFill = (key, c0) => { const c = disp(c0), b = T[key], h = Math.min(c / ctop, 1) * b.s, el = $(I('fill-' + key)); el.setAttribute('y', b.y + b.s - h); el.setAttribute('height', h); $(I('edge-' + key)).classList.toggle('over', c > ctop); };
     setFill('v1', c1); setFill('v2', c2); setFill('v3', c3);
+    const glow = (key, c0) => $(I('pf-' + key)).setAttribute('fill-opacity', (0.06 + 0.84 * Math.min(Math.max(disp(c0), 0) / ctop, 1)).toFixed(3));
+    glow('v1', c1); glow('v2', c2); glow('v3', c3); glow('b', p.noEffect ? 0 : ce);
     const hb = p.noEffect ? 0 : Math.min(disp(ce) / ctop, 1) * B.r * 2; $(I('fill-b')).setAttribute('y', B.cy + B.r - hb); $(I('fill-b')).setAttribute('height', hb);
     const fc = c => p.opioid ? fmtC(c) : c.toFixed(2);
     $(I('c-v1')).textContent = fc(c1) + ' ' + cu; $(I('m-v1')).textContent = fa(a1) + ' ' + mu;
