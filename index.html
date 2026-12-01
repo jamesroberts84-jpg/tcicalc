@@ -50,6 +50,10 @@ header.top p { margin: 0; color: var(--ink-2); }
 .patient select { width: auto; background: var(--field); }
 .patient .bmi { color: var(--ink-2); font-size: 13px; display: flex; gap: 16px; }
 .patient .bmi b { font-weight: 700; font-size: 18px; color: var(--ink); }
+body.op .only-prop, body:not(.op) .only-op { display: none !important; }
+.titleblock { display: grid; gap: 4px; }
+.screen-switch { width: max-content; margin-bottom: 4px; }
+.screen-switch button { padding: 5px 16px; font-weight: 700; font-size: 13px; }
 .globals label { display: flex; gap: 6px; align-items: center; color: var(--ink-2); white-space: nowrap; }
 .globals input[type="number"] { width: 64px; }
 .globals select { width: auto; }
@@ -92,7 +96,10 @@ header.top p { margin: 0; color: var(--ink-2); }
 .handle { cursor: grab; }
 .handle:active { cursor: grabbing; }
 .handle circle.vis { fill: var(--panel); stroke-width: 2; }
-.handle:hover circle.vis, .handle.sel circle.vis { fill: var(--c); }
+.handle.evt .vis { fill: var(--panel); stroke-width: 2; }
+.handle:hover .vis, .handle.sel .vis, .handle.evt:hover .vis, .handle.evt.sel .vis { fill: var(--c); }
+.evt-lbl { fill: var(--ink); font-weight: 700; }
+.peak-lbl { fill: var(--ce); font-weight: 700; }
 .plotarea { cursor: crosshair; }
 
 .pop { position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--fieldline); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); padding: 10px; display: grid; gap: 8px; width: 210px; }
@@ -100,6 +107,9 @@ header.top p { margin: 0; color: var(--ink-2); }
 .pop label { display: grid; gap: 2px; font-size: 11px; color: var(--ink-3); }
 .pop .btnrow { justify-content: space-between; }
 .pop .del { color: var(--err-ink); }
+.evtpop { width: 240px; }
+.evt-kind { font-weight: 800; font-size: 13px; }
+.pop-note { margin: 0; font-size: 12px; color: var(--ink-2); min-height: 16px; }
 
 .addrow { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); color: var(--ink-3); flex-wrap: wrap; }
 .empty { padding: 28px 20px 8px; max-width: 560px; }
@@ -128,6 +138,7 @@ button.primary:hover:not(:disabled) { border-color: #8ae6f2; background: #5adbec
 .logtable td { font-size: 14px; padding: 7px 10px; }
 .logtable td.n { font-weight: 700; white-space: nowrap; }
 .logtable .sub { font-weight: 500; color: var(--ink-3); font-size: 12px; margin-left: 4px; }
+.logtable .peak-tr td { color: var(--ce); }
 .logtable .end-row td { color: var(--ink-2); border-bottom: 0; }
 .logtable .empty-row { color: var(--ink-2); }
 .dlg-note { margin: 10px 0 0; font-size: 12px; color: var(--ink-3); }
@@ -172,6 +183,7 @@ button.primary:hover:not(:disabled) { border-color: #8ae6f2; background: #5adbec
 .tl { position: relative; height: 14px; margin-top: 12px; background: var(--field); border: 1px solid var(--fieldline); border-radius: 7px; cursor: pointer; touch-action: none; }
 .tl-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); opacity: 0.55; border-radius: 7px; }
 .tl-mark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; background: var(--ink); border-radius: 2px; }
+.dose-hint { margin: 0; font-size: 12px; color: var(--ink-2); }
 .own-pt { margin: 0; padding: 6px 8px 8px; border: 1px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 7%, transparent); display: grid; gap: 6px; }
 .own-pt legend { padding: 0 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
 .pt4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
@@ -195,17 +207,19 @@ td.n, th.n { text-align: right; }
 </head>
 <body>
 <header class="top">
-  <div>
-    <h1>Propofol TCI simulator</h1>
-    <p>Start a simulation, then click its chart to add a target change at that time. Drag a handle to move it, or click it to type exact values.</p>
+  <div class="titleblock">
+    <div class="seg screen-switch" role="group" aria-label="Drug screen"><button type="button" data-screen="propofol" aria-pressed="true">Propofol</button><button type="button" data-screen="opioid" aria-pressed="false">Opioids</button></div>
+    <h1 id="app-title">Propofol TCI simulator</h1>
+    <p id="app-hint">Start a simulation, then click its chart to add a target change at that time. Drag a handle to move it, or click it to type exact values.</p>
   </div>
   <div class="globals">
     <label for="g-duration">Duration <input id="g-duration" type="number" min="5" max="600" step="5"> min</label>
-    <label for="g-conc">Propofol <select id="g-conc"><option value="10">1%</option><option value="20">2%</option></select></label>
-    <label for="g-max">Max rate <input id="g-max" type="number" min="50" max="2000" step="50"> mL/h</label>
-    <label for="g-wake">Wake Ce <input id="g-wake" type="number" min="0.1" max="5" step="0.1"> µg/mL</label>
+    <label for="g-conc" class="only-prop">Propofol <select id="g-conc"><option value="10">1%</option><option value="20">2%</option></select></label>
+    <label for="g-rconc" class="only-op">Remifentanil syringe <input id="g-rconc" type="number" min="10" max="200" step="10"> µg/mL</label>
+    <label for="g-max" class="only-tci">Max rate <input id="g-max" type="number" min="50" max="2000" step="50"> mL/h</label>
+    <label for="g-wake" class="only-prop">Wake Ce <input id="g-wake" type="number" min="0.1" max="5" step="0.1"> µg/mL</label>
     <label for="g-ghost"><input id="g-ghost" type="checkbox"> Show other runs' Ce</label>
-    <label for="g-bis"><input id="g-bis" type="checkbox"> Estimate BIS for Marsh/Schnider</label>
+    <label for="g-bis" class="only-prop"><input id="g-bis" type="checkbox"> Estimate BIS for Marsh/Schnider</label>
     <button id="reset" class="ghost" type="button">Clear all</button>
   </div>
   <fieldset class="patient">
@@ -232,18 +246,25 @@ td.n, th.n { text-align: right; }
     <div><dt>k10</dt><dd>Elimination rate constant (CL ÷ V1): the fraction of drug in the central volume removed each minute.</dd></div>
     <div><dt>ke0</dt><dd>Effect-site rate constant: how fast brain concentration (Ce) catches up with plasma (Cp). Half-time = 0.693 ÷ ke0, e.g. 0.26/min ≈ 2.7 min.</dd></div>
     <div><dt>Ce50</dt><dd>The Ce that gives half the maximum fall in BIS (Eleveld PD model). It falls with age.</dd></div>
+    <div><dt>EC50 (opioids)</dt><dd>The opioid concentration giving half the maximal EEG effect: fentanyl 6.9 and alfentanil 520 ng/mL (Scott 1985), remifentanil 13.1 ng/mL at 40 y, falling with age (Minto 1997). Opioid charts show Ce as a % of this, which compares potency between drugs; it is not a dosing target.</dd></div>
     <div><dt>Lean mass</dt><dd>The lean-weight measure the model scales with: James LBM for Schnider, Al-Sallami fat-free mass for Eleveld. Marsh uses total weight only.</dd></div>
   </dl>
 </details>
-<p class="foot">For teaching and model comparison only, not for clinical dosing. The pump updates every 5 s. Effect-site mode gives the largest rate whose predicted Ce peak stays at or below target, then holds Ce at target. BIS uses the Eleveld PD model (age-adjusted Ce50). Models: Marsh 1991, Schnider 1998/1999, Eleveld 2018.</p>
+<p class="foot">For teaching and model comparison only, not for clinical dosing. The pump updates every 5 s. Effect-site mode gives the largest rate whose predicted Ce peak stays at or below target, then holds Ce at target. BIS uses the Eleveld PD model (age-adjusted Ce50). Models: Marsh 1991, Schnider 1998/1999, Eleveld 2018. Opioids: fentanyl and alfentanil Scott &amp; Stanski 1987 (alfentanil ke0 0.77, Stanski &amp; Shafer 1995), remifentanil Minto 1997. Opioid % of EC50 uses EEG EC50s (Scott, Ponganis &amp; Stanski 1985; Minto 1997): a relative potency scale, well above analgesic concentrations.</p>
 
 <script>
 // ---------- PK engine: Marsh, Schnider, Eleveld propofol; plasma & effect-site TCI ----------
 const MODELS = {
-  marsh_dip:{ label: 'Marsh (ke0 0.26)', short: 'Marsh' },
-  schnider: { label: 'Schnider', short: 'Schnider' },
-  eleveld:  { label: 'Eleveld', short: 'Eleveld' }
+  marsh_dip:{ label: 'Marsh (ke0 0.26)', short: 'Marsh', group: 'propofol' },
+  schnider: { label: 'Schnider', short: 'Schnider', group: 'propofol' },
+  eleveld:  { label: 'Eleveld', short: 'Eleveld', group: 'propofol' },
+  // opioids: amounts in µg, volumes in L, so concentrations come out in ng/mL
+  fentanyl:  { label: 'Fentanyl (Scott & Stanski)', short: 'Fentanyl', group: 'opioid', rateUnit: 'µg/kg/h', rateMul: 60, tci: false },
+  alfentanil:{ label: 'Alfentanil (Scott & Stanski)', short: 'Alfentanil', group: 'opioid', rateUnit: 'µg/kg/min', rateMul: 1, tci: false },
+  remi:      { label: 'Remifentanil (Minto)', short: 'Remifentanil', group: 'opioid', rateUnit: 'µg/kg/min', rateMul: 1, tci: true }
 };
+// EEG EC50s (ng/mL): Scott, Ponganis & Stanski 1985 (fentanyl, alfentanil); Minto 1997 (remifentanil, age-adjusted)
+function opioidEC50(model, age) { return model === 'fentanyl' ? 6.9 : model === 'alfentanil' ? 520 : 13.1 - 0.148 * (age - 40); }
 
 function jamesLBM(w, h, male) {
   return male ? 1.1 * w - 128 * (w / h) ** 2 : 1.07 * w - 148 * (w / h) ** 2;
@@ -257,7 +278,25 @@ function modelParams(run) {
   const bmi = w / (h / 100) ** 2;
   if (!(age > 0) || !(w > 0) || !(h > 0)) return { error: 'Enter age, weight and height.' };
   let p;
-  if (run.model === 'marsh' || run.model === 'marsh_dip') {
+  if (run.model === 'fentanyl') {
+    // Scott & Stanski 1987, PK and ke0 from the same study
+    p = { V1: 13.0, k10: 0.0492, k12: 0.380, k13: 0.179, k21: 0.0960, k31: 0.0077, ke0: 0.147 };
+  } else if (run.model === 'alfentanil') {
+    // Scott & Stanski 1987 PK; ke0 0.77 as paired by Stanski & Shafer 1995
+    p = { V1: 2.185, k10: 0.195 / 2.185, k12: 0.656, k13: 0.113, k21: 0.214, k31: 0.017, ke0: 0.77 };
+  } else if (run.model === 'remi') {
+    // Minto 1997
+    const L = jamesLBM(w, h, male);
+    if (L <= 0) return { error: 'James lean body mass is negative at this weight and height, so Minto cannot be calculated.' };
+    const V1 = 5.1 - 0.0201 * (age - 40) + 0.072 * (L - 55), V2 = 9.82 - 0.0811 * (age - 40) + 0.108 * (L - 55), V3 = 5.42;
+    const CL = 2.6 - 0.0162 * (age - 40) + 0.0191 * (L - 55), Q2 = 2.05 - 0.0301 * (age - 40), Q3 = 0.076 - 0.00113 * (age - 40);
+    const ke0 = 0.595 - 0.007 * (age - 40);
+    if ([V1, V2, CL, Q2, Q3, ke0].some(v => !(v > 0))) return { error: 'Minto parameters are out of range for this patient.' };
+    p = { V1, V2, V3, CL, Q2, Q3, ke0, lean: L, leanLabel: 'LBM (James)' };
+    const limit = male ? 42.9 : 36.1;
+    if (bmi > limit) warnings.push('BMI ' + bmi.toFixed(0) + ': James LBM now falls as weight rises (above BMI ' + (male ? 43 : 36) + ')');
+    if (age < 20 || age > 85) warnings.push('Age outside Minto study range (20–85 y)');
+  } else if (run.model === 'marsh' || run.model === 'marsh_dip') {
     const V1 = 0.228 * w;
     p = { V1, k10: 0.119, k12: 0.112, k13: 0.0419, k21: 0.055, k31: 0.0033,
           ke0: run.model === 'marsh' ? 1.2 : 0.26 };
@@ -306,8 +345,12 @@ function modelParams(run) {
   if (p.k10 === undefined) {
     p.k10 = p.CL / p.V1; p.k12 = p.Q2 / p.V1; p.k13 = p.Q3 / p.V1;
     p.k21 = p.Q2 / p.V2; p.k31 = p.Q3 / p.V3;
+  } else if (p.CL === undefined) {
+    p.V2 = p.V1 * p.k12 / p.k21; p.V3 = p.V1 * p.k13 / p.k31;
+    p.CL = p.V1 * p.k10; p.Q2 = p.V1 * p.k12; p.Q3 = p.V1 * p.k13;
   }
-  p.ce50 = eleveldCe50(age);
+  if (MODELS[run.model] && MODELS[run.model].group === 'opioid') { p.ec50 = opioidEC50(run.model, age); p.opioid = true; }
+  else p.ce50 = eleveldCe50(age);
   p.warnings = warnings;
   return p;
 }
@@ -370,6 +413,10 @@ function simulate(run, opts) {
   let VK = 0; for (let k = 1; k <= KMIN; k++) VK += U[k]; // Ce response at KMIN to a rate held for KMIN steps
   const rmax = opts.maxRate * opts.conc / 60; // mg/min
   const sched = run.schedule.slice().sort((a, b) => a.t - b.t);
+  const manual = run.mode === 'manual';
+  const events = manual ? (run.events || []).slice().sort((a, b) => a.t - b.t) : [];
+  const wkg = +run.weight;
+  const infAt = t => { let r = 0; for (const ev of events) if (ev.kind === 'inf' && ev.t <= t + 1e-9) r = ev.rate; return r * wkg; }; // µg/min (rate stored as µg/kg/min)
   const x = [0, 0, 0, 0];
   const F = new Float64Array(H + 1);
   const out = { t: [], cp: [], ce: [], rate: [], cum: [], target: [], a1: [], a2: [], a3: [] };
@@ -377,7 +424,8 @@ function simulate(run, opts) {
   for (let i = 0; i <= N; i++) {
     const t = i * dt, T = targetAt(sched, t);
     let r = 0;
-    if (i < N && T > 0) {
+    if (manual) { if (i < N) r = infAt(t); }
+    else if (i < N && T > 0) {
       if (run.mode === 'plasma') {
         const a1 = Phi[0][0] * x[0] + Phi[0][1] * x[1] + Phi[0][2] * x[2] + Phi[0][3] * x[3];
         r = (T * V1 - a1) / Gam[0];
@@ -404,15 +452,21 @@ function simulate(run, opts) {
     out.rate.push(r); out.cum.push(cum); out.target.push(T);
     out.a1.push(x[0]); out.a2.push(x[1]); out.a3.push(x[2]);
     if (i < N) {
+      if (manual) for (const ev of events) if (ev.kind === 'bolus' && ev.t >= t - 1e-9 && ev.t < t + dt - 1e-9) { x[0] += +ev.dose; cum += +ev.dose; }
       const nx = [0, 0, 0, 0];
       for (let j = 0; j < 4; j++) nx[j] = Phi[j][0] * x[0] + Phi[j][1] * x[1] + Phi[j][2] * x[2] + Phi[j][3] * x[3] + r * Gam[j];
       x.splice(0, 4, ...nx);
       cum += r * dt;
     }
   }
-  // BIS (Eleveld PD), from Ce
-  const ce50 = p.ce50;
-  out.bis = out.ce.map(c => { const g = c <= ce50 ? 1.47 : 1.89; const cg = c ** g; return 93 * (1 - cg / (cg + ce50 ** g)); });
+  if (p.opioid) {
+    out.cpPct = out.cp.map(c => c / p.ec50 * 100); out.cePct = out.ce.map(c => c / p.ec50 * 100);
+    out.bis = [];
+  } else {
+    // BIS (Eleveld PD), from Ce
+    const ce50 = p.ce50;
+    out.bis = out.ce.map(c => { const g = c <= ce50 ? 1.47 : 1.89; const cg = c ** g; return 93 * (1 - cg / (cg + ce50 ** g)); });
+  }
   // summary
   const s = {}; const first = sched.find(q => q.c > 0); const T1 = first ? first.c : 0;
   const i0r = first ? Math.round(first.t / dt) : 0;
@@ -429,7 +483,41 @@ function simulate(run, opts) {
     let iw = -1; for (let i = i0; i <= N; i++) if (out.ce[i] <= opts.wakeCe) { iw = i; break; }
     s.wake = iw >= 0 ? out.t[iw] - last.t : Infinity;
   } else s.wake = null;
+  if (p.opioid) Object.assign(s, opioidSummary(out, run, events, sched, dt, N));
   return { p, out, s, dt };
+}
+
+// opioid summary: peak after each bolus, and offset after dosing ends
+function opioidSummary(out, run, events, sched, dt, N) {
+  const s = { peaks: [] };
+  const boluses = events.filter(e => e.kind === 'bolus');
+  boluses.forEach((b, j) => {
+    const i0 = Math.round(b.t / dt), iEnd = Math.min(N, j + 1 < boluses.length ? Math.round(boluses[j + 1].t / dt) : N);
+    let ip = i0; for (let i = i0; i <= iEnd; i++) { if (out.ce[i] >= out.ce[ip]) ip = i; else if (out.ce[i] < out.ce[ip] * 0.999) break; }
+    if (ip > i0 && ip < iEnd) s.peaks.push({ t: out.t[ip], dt: out.t[ip] - b.t, ce: out.ce[ip], pct: out.cePct[ip] });
+  });
+  // end of dosing: last bolus or the moment the infusion/TCI target goes to zero for good
+  let tEnd = null;
+  if (run.mode === 'manual') {
+    const lastB = boluses.length ? boluses[boluses.length - 1].t : null;
+    const infs = events.filter(e => e.kind === 'inf');
+    const lastInf = infs.length ? infs[infs.length - 1] : null;
+    const infEnd = lastInf ? (lastInf.rate > 0 ? null : lastInf.t) : -1;
+    if (infEnd !== null && (lastB !== null || infs.some(e => e.rate > 0))) tEnd = Math.max(lastB ?? -1, infEnd);
+  } else {
+    const last = sched[sched.length - 1];
+    if (last && last.c === 0 && sched.some(q => q.c > 0)) tEnd = last.t;
+  }
+  s.tEnd = tEnd;
+  if (tEnd !== null && tEnd <= out.t[N]) {
+    const i0 = Math.round(tEnd / dt);
+    let ip = i0; for (let i = i0; i <= N; i++) { if (out.ce[i] >= out.ce[ip]) ip = i; else break; }
+    const ref = out.ce[ip];
+    const fall = f => { for (let i = ip; i <= N; i++) if (out.ce[i] <= ref * f) return out.t[i] - tEnd; return Infinity; };
+    s.off50 = fall(0.5); s.off80 = fall(0.2); s.offRef = ref;
+  }
+  s.peakCePct = Math.max(...out.cePct);
+  return s;
 }
 
 if (typeof module !== 'undefined') module.exports = { modelParams, simulate, expm };
@@ -440,14 +528,35 @@ const MAX_RUNS = 4, LETTERS = ['A', 'B', 'C', 'D'], STORE = 'tci-sim-v2';
 const DT = 5 / 60;
 // lane geometry (px, in SVG units = CSS px)
 const G = { l: 38, r: 14, concTop: 30, concH: 150, gap: 8, rateH: 40, bisH: 40, bottom: 22 };
-G.rateTop = G.concTop + G.concH + G.gap + 12;
-G.bisTop = G.rateTop + G.rateH + G.gap + 12;
-G.H = G.bisTop + G.bisH + G.bottom;
+function setGeom() {
+  G.bisH = OP() ? 0 : 40;
+  G.rateTop = G.concTop + G.concH + G.gap + 12;
+  G.bisTop = G.rateTop + G.rateH + G.gap + 12;
+  G.H = G.bisTop + G.bisH + G.bottom;
+}
 
 function emptyState() {
-  return { duration: 100, conc: 20, maxRate: 1200, wakeCe: 1.0, bisAll: false, ghost: true, nextId: 1, patient: { age: 40, weight: 70, height: 170, sex: 'M' }, runs: [] };
+  return { kind: 'propofol', duration: 100, conc: 20, maxRate: 1200, wakeCe: 1.0, bisAll: false, ghost: true, nextId: 1, patient: { age: 40, weight: 70, height: 170, sex: 'M' }, runs: [] };
 }
-let state = emptyState();
+function emptyOpState(patient) {
+  // opioid screen: conc is the remifentanil syringe (µg/mL) used by remifentanil TCI
+  return { kind: 'opioid', duration: 60, conc: 50, maxRate: 1200, wakeCe: 1.0, bisAll: false, ghost: true, nextId: 1, patient, runs: [] };
+}
+const screens = { propofol: emptyState() };
+screens.opioid = emptyOpState(screens.propofol.patient);
+let state = screens.propofol;
+const OP = () => state.kind === 'opioid';
+const resultsBy = { propofol: {}, opioid: {} };
+// helpers that differ between the propofol and opioid screens
+const isManual = r => r.mode === 'manual';
+const hasDosing = r => isManual(r) ? (r.events || []).length > 0 : r.schedule.some(s => s.c > 0);
+const ec50Of = r => { const res = results[r.id]; return res && res.p && res.p.ec50 ? res.p.ec50 : 1; };
+const toDisp = (r, c) => OP() ? c / ec50Of(r) * 100 : c;          // concentration → chart units (% EC50 on the opioid screen)
+const concU = () => OP() ? 'ng/mL' : 'µg/mL';
+const massU = () => OP() ? 'µg' : 'mg';
+const rateDisp = (r, rMin) => { const m = MODELS[r.model]; return rMin / +patientOf(r).weight * (m.rateMul || 1); }; // µg/min → drug's display unit
+const fmtC = c => c >= 100 ? c.toFixed(0) : c >= 10 ? c.toFixed(1) : c.toFixed(2);
+setGeom();
 function save() {}
 const patientOf = r => r.patient || state.patient; // a run may have its own patient; otherwise the shared one
 const color = () => 'var(--run)'; // one colour scheme for every run, so lanes compare directly
@@ -456,7 +565,7 @@ const freeSlot = () => [0, 1, 2, 3].find(s => !state.runs.some(r => r.slot === s
 const dur = () => Math.min(600, Math.max(5, +state.duration || 60));
 const fmtMin = m => { if (m == null) return '—'; if (m === Infinity) return 'not reached'; const mm = Math.floor(m), ss = Math.round((m - mm) * 60); return ss === 60 ? `${mm + 1}:00` : `${mm}:${String(ss).padStart(2, '0')}`; };
 
-let results = {}; // id -> sim result
+let results = resultsBy.propofol; // id -> sim result (for the current screen)
 let hoverT = null, sel = null; // sel = {id, i}
 let scales = { conc: 6, rate: 200, rateClipped: false, rateMax: 0 };
 
@@ -470,6 +579,17 @@ function simOne(r) {
   results[r.id] = simulate({ ...r, ...patientOf(r), sampling: 'arterial' }, o);
 }
 function computeScales() {
+  if (OP()) {
+    // opioid screen: concentration axis in % of EC50, shared across lanes so drugs compare
+    let top = 50;
+    for (const r of state.runs) {
+      const res = results[r.id]; if (!res || res.error) continue;
+      for (const v of res.out.cePct) top = Math.max(top, v * 1.35);
+      if (!isManual(r)) for (const s of r.schedule) top = Math.max(top, s.c / res.p.ec50 * 100 * 1.6);
+    }
+    scales.conc = niceTop(top); scales.rateClipped = false;
+    return;
+  }
   let tmax = 0, cemax = 0, rAll = 0; const nz = [];
   for (const r of state.runs) {
     for (const s of r.schedule) tmax = Math.max(tmax, s.c);
@@ -488,6 +608,11 @@ function niceStep(raw) { const p = 10 ** Math.floor(Math.log10(raw)); const f = 
 function niceTop(v) { const st = niceStep(v / 4); return Math.ceil(v / st) * st; }
 function ticks(top, n) { const st = niceStep(top / n), out = []; for (let v = 0; v <= top + 1e-9; v += st) out.push(+v.toFixed(6)); return out; }
 
+// a clean run for the current screen
+function newRun(slot) {
+  const base = { id: state.nextId++, slot, name: 'Run ' + LETTERS[slot], opiates: false, schedule: [{ t: 0, c: 0 }], events: [] };
+  return OP() ? { ...base, model: 'fentanyl', mode: 'manual' } : { ...base, model: 'eleveld', mode: 'effect' };
+}
 // ---------- lanes ----------
 function pumpHTML(r) {
   const id = r.id, isE = r.model === 'eleveld';
@@ -502,8 +627,10 @@ function pumpHTML(r) {
         <label for="r${id}-ht">cm<input id="r${id}-ht" type="number" min="40" max="230" step="1" value="${r.patient.height}" data-pk="height"></label>
         <label for="r${id}-sx">Sex<select id="r${id}-sx" data-pk="sex">${opt('M', 'M', r.patient.sex)}${opt('F', 'F', r.patient.sex)}</select></label>
       </div><div class="pt-info" id="r${id}-ptinfo"></div></fieldset>` : ''}
-    <select id="r${id}-model" data-k="model" aria-label="Model">${Object.entries(MODELS).map(([k, m]) => opt(k, m.label, r.model)).join('')}</select>
-    <div class="seg" role="group" aria-label="Targeting">${seg('mode', 'plasma', 'Plasma target')}${seg('mode', 'effect', 'Effect-site target')}</div>
+    <select id="r${id}-model" data-k="model" aria-label="Model">${Object.entries(MODELS).filter(([, m]) => m.group === state.kind).map(([k, m]) => opt(k, m.label, r.model)).join('')}</select>
+    ${OP() ? (MODELS[r.model].tci ? `<div class="seg" role="group" aria-label="Dosing">${seg('mode', 'manual', 'Manual')}${seg('mode', 'plasma', 'Plasma TCI')}${seg('mode', 'effect', 'Effect TCI')}</div>` : '')
+      + (isManual(r) ? `<p class="dose-hint">Click the chart to add a bolus or an infusion rate change. Rates in ${MODELS[r.model].rateUnit}.</p>` : '')
+    : `<div class="seg" role="group" aria-label="Targeting">${seg('mode', 'plasma', 'Plasma target')}${seg('mode', 'effect', 'Effect-site target')}</div>`}
     ${isE ? `<label class="field1">Opioids co-administered<div class="seg">${seg('opiates', false, 'No')}${seg('opiates', true, 'Yes')}</div></label>` : ''}
     <div class="btnrow"><button type="button" class="ghost" data-act="sched-all" style="padding-left:0">Copy pump inputs to all</button></div>
     <div class="stats" id="r${id}-stats"></div>
@@ -516,7 +643,9 @@ function renderBoard() {
   b.innerHTML = state.runs.map(r => `<section class="lane" data-id="${r.id}" style="--c:${color(r.slot)}" aria-label="${esc(r.name)}">
       <div class="pumpcol">${pumpHTML(r)}</div>
       <div class="plotcol" id="r${r.id}-plot"></div></section>`).join('') +
-    (state.runs.length ? '' : `<div class="empty"><h2>No simulations yet</h2><p>Enter the patient above, press Start Simulation and choose a model. Then click the chart to set pump targets over time. Every run uses the same patient.</p></div>`) +
+    (state.runs.length ? '' : OP()
+      ? `<div class="empty"><h2>No opioid simulations yet</h2><p>Enter the patient above, press Start Simulation and choose fentanyl, alfentanil or remifentanil. Click the chart to add boluses and infusions (or use remifentanil TCI). Effect is shown as a % of each drug's EEG EC50, so different opioids compare on one scale.</p></div>`
+      : `<div class="empty"><h2>No simulations yet</h2><p>Enter the patient above, press Start Simulation and choose a model. Then click the chart to set pump targets over time. Every run uses the same patient.</p></div>`) +
     `<div class="addrow"><button type="button" id="add" class="primary"${state.runs.length >= MAX_RUNS ? ' disabled' : ''}>${state.runs.length ? 'Run comparison' : 'Start Simulation'}</button>${state.runs.length ? `<button type="button" id="addpt" class="primary"${state.runs.length >= MAX_RUNS ? ' disabled' : ''}>Compare another patient</button>` : ''}${state.runs.length > 1 ? '<button type="button" id="sbs" class="sbs-btn" disabled title="Set targets on at least two runs first"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Animate side by side</button>' : ''}<span>${state.runs.length >= MAX_RUNS ? 'Up to 4 runs.' : state.runs.length ? 'Run comparison adds a blank run for the shared patient. Compare another patient adds a blank run with its own age, weight, height and sex.' : ''}</span></div>`;
   drawAll();
 }
@@ -527,11 +656,26 @@ function plotWidth(r) { const el = document.getElementById(`r${r.id}-plot`); ret
 
 function drawLane(r) {
   const host = document.getElementById(`r${r.id}-plot`); if (!host) return;
-  const W = plotWidth(r), D = dur(), res = results[r.id];
+  const W = plotWidth(r), D = dur(), res = results[r.id], op = OP(), manual = isManual(r);
+  const ok = res && !res.error, o = ok ? res.out : null;
   const pw = W - G.l - G.r;
   const X = t => G.l + t / D * pw;
   const Yc = v => G.concTop + G.concH - Math.min(v, scales.conc) / scales.conc * G.concH;
-  const Yr = v => G.rateTop + G.rateH - Math.min(v, scales.rate) / scales.rate * G.rateH;
+  // infusion strip: shared mL/h scale for propofol; each opioid lane in its own drug's units
+  let rateTop = scales.rate, rateLbl = 'Infusion, mL/h', rateVals = null;
+  if (ok) {
+    if (op) {
+      rateVals = o.rate.map(v => rateDisp(r, v));
+      const unit = manual ? MODELS[r.model].rateUnit : 'µg/kg/min';
+      if (!manual) rateVals = o.rate.map(v => v / +patientOf(r).weight);
+      // scale to maintenance; a TCI induction burst is clipped (hover shows the real value)
+      const all = Math.max(...rateVals, 0), nz = rateVals.filter((v, i) => o.t[i] >= 3 && v > 0).sort((a, b) => a - b);
+      const p90 = nz.length ? nz[Math.floor(nz.length * 0.9)] : 0;
+      rateTop = niceTop(Math.max(p90 * 1.6, all * (all > p90 * 1.6 && p90 > 0 ? 0 : 1.15)) || 1);
+      rateLbl = `Infusion, ${unit}${all > rateTop ? ` (start clipped, up to ${+all.toFixed(2)})` : ''}`;
+    } else rateVals = o.rate.map(v => v * 60 / state.conc);
+  } else if (op) { rateTop = 1; rateLbl = `Infusion, ${MODELS[r.model].rateUnit || ''}`; }
+  const Yr = v => G.rateTop + G.rateH - Math.min(v, rateTop) / rateTop * G.rateH;
   const Yb = v => G.bisTop + G.bisH - v / 100 * G.bisH;
   // time axis: labelled ticks every 5 min (wider if they would crowd), small marks every minute
   const ppm = pw / D;
@@ -541,69 +685,96 @@ function drawLane(r) {
   const xm = []; if (minorStep) for (let v = 0; v <= D + 1e-9; v += minorStep) if (v % maj) xm.push(v);
   const path = (ts, vs, Y, stepped, every = 1) => { let d = ''; for (let i = 0; i < vs.length; i += every) { if (stepped && i) d += `L${X(ts[i]).toFixed(1)},${Y(vs[i - 1]).toFixed(1)}`; d += `${i ? 'L' : 'M'}${X(ts[i]).toFixed(1)},${Y(vs[i]).toFixed(1)}`; } return d; };
   const c = color(r.slot);
-  let s = `<svg viewBox="0 0 ${W} ${G.H}" height="${G.H}" data-id="${r.id}">`;
-  // gridlines + x ticks (shared time axis)
-  s += `<g class="axis">`;
-  for (const v of xt) s += `<line class="gridline" x1="${X(v)}" x2="${X(v)}" y1="${G.concTop}" y2="${G.bisTop + G.bisH}"/>`;
-  for (const v of ticks(scales.conc, 4)) s += `<line class="${v ? 'gridline' : 'base'}" x1="${G.l}" x2="${W - G.r}" y1="${Yc(v)}" y2="${Yc(v)}"/><text x="${G.l - 5}" y="${Yc(v) + 3.5}" text-anchor="end">${v}</text>`;
   const yAx = G.bisTop + G.bisH;
+  let s = `<svg viewBox="0 0 ${W} ${G.H}" height="${G.H}" data-id="${r.id}">`;
+  s += `<g class="axis">`;
+  for (const v of xt) s += `<line class="gridline" x1="${X(v)}" x2="${X(v)}" y1="${G.concTop}" y2="${yAx}"/>`;
+  for (const v of ticks(scales.conc, 4)) s += `<line class="${v ? 'gridline' : 'base'}" x1="${G.l}" x2="${W - G.r}" y1="${Yc(v)}" y2="${Yc(v)}"/><text x="${G.l - 5}" y="${Yc(v) + 3.5}" text-anchor="end">${v}</text>`;
   for (const v of xm) s += `<line class="base" x1="${X(v)}" x2="${X(v)}" y1="${yAx}" y2="${yAx + 3}"/><line class="base" x1="${X(v)}" x2="${X(v)}" y1="${G.concTop + G.concH}" y2="${G.concTop + G.concH - 3}"/>`;
   for (const v of xt) s += `<line class="tick" x1="${X(v)}" x2="${X(v)}" y1="${yAx}" y2="${yAx + 5}"/><line class="tick" x1="${X(v)}" x2="${X(v)}" y1="${G.concTop + G.concH}" y2="${G.concTop + G.concH - 5}"/>`;
   for (const v of xt) s += `<text x="${X(v)}" y="${yAx + 16}" text-anchor="${X(v) > W - G.r - 8 ? 'end' : 'middle'}">${v}</text>`;
   s += `<text x="${G.l - 8}" y="${yAx + 16}" text-anchor="end">min</text>`;
-  s += `<text class="lblt" x="${G.l}" y="${G.concTop - 10}">µg/mL</text>`;
-  s += `<line x1="${G.l + 48}" x2="${G.l + 66}" y1="${G.concTop - 14}" y2="${G.concTop - 14}" stroke="var(--cp)" stroke-width="1.25"/><text class="lblt" x="${G.l + 70}" y="${G.concTop - 10}">Cp</text>`;
-  s += `<line x1="${G.l + 94}" x2="${G.l + 112}" y1="${G.concTop - 14}" y2="${G.concTop - 14}" stroke="var(--ce)" stroke-width="2.5"/><text class="lblt" x="${G.l + 116}" y="${G.concTop - 10}">Ce</text>`;
-  s += `<line x1="${G.l + 140}" x2="${G.l + 158}" y1="${G.concTop - 14}" y2="${G.concTop - 14}" stroke="${c}" stroke-width="1.5" stroke-dasharray="5 4"/><text class="lblt" x="${G.l + 162}" y="${G.concTop - 10}">Target</text>`;
-  s += `<line x1="${G.l + 208}" x2="${G.l + 226}" y1="${G.concTop - 14}" y2="${G.concTop - 14}" stroke="var(--ce50)" stroke-width="1.5" stroke-dasharray="1.5 4" stroke-linecap="round"/><text class="lblt" x="${G.l + 230}" y="${G.concTop - 10}">Ce50</text>`;
+  // key
+  const keyItems = [[op ? '% of EC50' : 'µg/mL', null], ['Cp', 'stroke="var(--cp)" stroke-width="1.25"'], ['Ce', 'stroke="var(--ce)" stroke-width="2.5"']];
+  if (op && manual) keyItems.push(['Bolus', `stroke="${c}" stroke-width="2"`]); else keyItems.push(['Target', `stroke="${c}" stroke-width="1.5" stroke-dasharray="5 4"`]);
+  keyItems.push([op ? 'EC50' : 'Ce50', 'stroke="var(--ce50)" stroke-width="1.5" stroke-dasharray="1.5 4" stroke-linecap="round"']);
+  let kx = G.l;
+  for (const [lab, st] of keyItems) {
+    if (st) { s += `<line x1="${kx}" x2="${kx + 18}" y1="${G.concTop - 14}" y2="${G.concTop - 14}" ${st}/>`; kx += 22; }
+    s += `<text class="lblt" x="${kx}" y="${G.concTop - 10}">${lab}</text>`; kx += lab.length * 6.4 + 14;
+  }
   // strips
-  s += `<line class="base" x1="${G.l}" x2="${W - G.r}" y1="${Yr(0)}" y2="${Yr(0)}"/><text class="lblt" x="${G.l}" y="${G.rateTop - 4}">Infusion, mL/h</text><text x="${G.l - 5}" y="${G.rateTop + 4}" text-anchor="end">${scales.rate}</text>`;
-  s += `<rect x="${G.l}" y="${Yb(60)}" width="${pw}" height="${Yb(40) - Yb(60)}" fill="var(--band)"/><line class="base" x1="${G.l}" x2="${W - G.r}" y1="${Yb(0)}" y2="${Yb(0)}"/>`;
-  s += `<text class="lblt" x="${G.l}" y="${G.bisTop - 4}">BIS${r.model !== 'eleveld' && state.bisAll ? ' (estimated, Eleveld PD)' : ''}</text><text x="${G.l - 5}" y="${Yb(100) + 4}" text-anchor="end">100</text><text x="${G.l - 5}" y="${Yb(50) + 3.5}" text-anchor="end">50</text>`;
+  s += `<line class="base" x1="${G.l}" x2="${W - G.r}" y1="${Yr(0)}" y2="${Yr(0)}"/><text class="lblt" x="${G.l}" y="${G.rateTop - 4}">${rateLbl}</text><text x="${G.l - 5}" y="${G.rateTop + 4}" text-anchor="end">${+rateTop.toFixed(3)}</text>`;
+  if (!op) {
+    s += `<rect x="${G.l}" y="${Yb(60)}" width="${pw}" height="${Yb(40) - Yb(60)}" fill="var(--band)"/><line class="base" x1="${G.l}" x2="${W - G.r}" y1="${Yb(0)}" y2="${Yb(0)}"/>`;
+    s += `<text class="lblt" x="${G.l}" y="${G.bisTop - 4}">BIS${r.model !== 'eleveld' && state.bisAll ? ' (estimated, Eleveld PD)' : ''}</text><text x="${G.l - 5}" y="${Yb(100) + 4}" text-anchor="end">100</text><text x="${G.l - 5}" y="${Yb(50) + 3.5}" text-anchor="end">50</text>`;
+  }
   s += `</g>`;
-  if (res && !res.error) {
-    const o = res.out, every = Math.max(1, Math.floor(o.t.length / (pw * 1.5)));
+  if (ok) {
+    const every = Math.max(1, Math.floor(o.t.length / (pw * 1.5)));
+    const cpS = op ? o.cpPct : o.cp, ceS = op ? o.cePct : o.ce;
     // ghosts of other runs' Ce
     if (state.ghost) for (const q of state.runs) { if (q === r) continue; const rq = results[q.id]; if (!rq || rq.error) continue;
-      s += `<path d="${path(rq.out.t, rq.out.ce, Yc, false, every)}" fill="none" stroke="var(--ghost)" stroke-width="1.25"/>`; }
-    // patient's Ce50 (Eleveld PD, age-adjusted)
-    const ce50 = eleveldCe50(+patientOf(r).age);
-    if (ce50 <= scales.conc) s += `<line x1="${G.l}" x2="${W - G.r}" y1="${Yc(ce50)}" y2="${Yc(ce50)}" stroke="var(--ce50)" stroke-width="1.5" stroke-dasharray="1.5 4" stroke-linecap="round" pointer-events="none"/><text x="${W - G.r - 4}" y="${Yc(ce50) + 13}" text-anchor="end" class="lbl" style="fill: var(--ce50)">Ce50 ${ce50.toFixed(2)}</text>`;
+      s += `<path d="${path(rq.out.t, op ? rq.out.cePct : rq.out.ce, Yc, false, every)}" fill="none" stroke="var(--ghost)" stroke-width="1.25"/>`; }
+    // reference line: patient's Ce50 (propofol, Eleveld PD) or 100% of EC50 (opioids)
+    const ref = op ? 100 : eleveldCe50(+patientOf(r).age);
+    const refLbl = op ? `EC50 (EEG) ${fmtC(res.p.ec50)} ng/mL` : `Ce50 ${ref.toFixed(2)}`;
+    if (ref <= scales.conc) s += `<line x1="${G.l}" x2="${W - G.r}" y1="${Yc(ref)}" y2="${Yc(ref)}" stroke="var(--ce50)" stroke-width="1.5" stroke-dasharray="1.5 4" stroke-linecap="round" pointer-events="none"/><text x="${W - G.r - 4}" y="${Yc(ref) + 13}" text-anchor="end" class="lbl" style="fill: var(--ce50)">${refLbl}</text>`;
     // Cp (thin) and Ce (thick)
-    s += `<path d="${path(o.t, o.cp, Yc, false, every)}" fill="none" stroke="var(--cp)" stroke-width="1.25"/>`;
-    s += `<path d="${path(o.t, o.ce, Yc, false, every)}" fill="none" stroke="var(--ce)" stroke-width="2.5"/>`;
+    s += `<path d="${path(o.t, cpS, Yc, false, every)}" fill="none" stroke="var(--cp)" stroke-width="1.25"/>`;
+    s += `<path d="${path(o.t, ceS, Yc, false, every)}" fill="none" stroke="var(--ce)" stroke-width="2.5"/>`;
     // rate as stepped area
-    const rml = o.rate.map(v => v * 60 / state.conc);
-    s += `<path d="${path(o.t, rml, Yr, true)}L${X(o.t[o.t.length - 1])},${Yr(0)}L${X(0)},${Yr(0)}Z" fill="${c}" fill-opacity="0.22" stroke="${c}" stroke-width="1.25"/>`;
-    if (r.model === 'eleveld' || state.bisAll) s += `<path d="${path(o.t, o.bis, Yb, false, every)}" fill="none" stroke="var(--bis)" stroke-width="1.75"${r.model !== 'eleveld' ? ' stroke-dasharray="5 3"' : ''}/>`;
-    else s += `<text class="lbl" x="${G.l + 8}" y="${G.bisTop + G.bisH / 2 + 4}">No BIS model for ${MODELS[r.model].short}. Tick “Estimate BIS” above to borrow Eleveld’s.</text>`;
-    // labels at line ends
+    s += `<path d="${path(o.t, rateVals, Yr, true)}L${X(o.t[o.t.length - 1])},${Yr(0)}L${X(0)},${Yr(0)}Z" fill="${c}" fill-opacity="0.22" stroke="${c}" stroke-width="1.25"/>`;
+    if (!op) {
+      if (r.model === 'eleveld' || state.bisAll) s += `<path d="${path(o.t, o.bis, Yb, false, every)}" fill="none" stroke="var(--bis)" stroke-width="1.75"${r.model !== 'eleveld' ? ' stroke-dasharray="5 3"' : ''}/>`;
+      else s += `<text class="lbl" x="${G.l + 8}" y="${G.bisTop + G.bisH / 2 + 4}">No BIS model for ${MODELS[r.model].short}. Tick “Estimate BIS” above to borrow Eleveld’s.</text>`;
+    }
+    // opioid: time-to-peak marker after each bolus
+    if (op && res.s.peaks) for (const pk of res.s.peaks) {
+      s += `<circle cx="${X(pk.t)}" cy="${Yc(pk.pct)}" r="4" fill="var(--ce)" stroke="var(--plot)" stroke-width="1.5" pointer-events="none"/><text class="lbl peak-lbl" x="${X(pk.t) + 7}" y="${Yc(pk.pct) - 7}" pointer-events="none">peak +${fmtMin(pk.dt)} · ${pk.pct.toFixed(0)}%</text>`;
+    }
     const iL = o.t.length - 1;
-    s += `<text class="lbl" x="${X(D) - 4}" y="${Yc(o.ce[iL]) - 5}" text-anchor="end">Ce</text>`;
+    s += `<text class="lbl" x="${X(D) - 4}" y="${Yc(ceS[iL]) - 5}" text-anchor="end">Ce</text>`;
   } else if (res && res.error) {
     s += `<text class="lbl" x="${G.l + 8}" y="${G.concTop + 20}">${esc(res.error)}</text>`;
   }
-  // target step line + handles (pump inputs)
-  const sch = r.schedule;
-  let td = '';
-  sch.forEach((p, i) => { const x0 = X(Math.min(p.t, D)), x1 = X(Math.min(i + 1 < sch.length ? sch[i + 1].t : D, D)); td += `${i ? 'L' : 'M'}${x0},${Yc(p.c)}L${x1},${Yc(p.c)}`; });
   s += `<rect class="plotarea" x="${G.l}" y="${G.concTop}" width="${pw}" height="${G.concH}" fill="transparent" data-role="area"/>`;
-  s += `<path d="${td}" fill="none" stroke="${c}" stroke-width="1.5" stroke-dasharray="5 4" pointer-events="none"/>`;
-  sch.forEach((p, i) => { if (p.t > D) return;
-    const on = sel && sel.id === r.id && sel.i === i;
-    s += `<g class="handle${on ? ' sel' : ''}" data-role="handle" data-i="${i}" tabindex="0" role="button" aria-label="Target ${p.c} µg/mL from ${p.t} min"><circle cx="${X(p.t)}" cy="${Yc(p.c)}" r="12" fill="transparent"/><circle class="vis" cx="${X(p.t)}" cy="${Yc(p.c)}" r="5.5" stroke="${c}"/><text class="lbl" x="${X(p.t) + 9}" y="${Yc(p.c) - 8}" pointer-events="none">${i === 0 ? (r.mode === 'effect' ? 'Ce' : 'Cp') + ' target ' : ''}${p.c}</text></g>`; });
-  s += `<line class="cross" id="r${r.id}-x" x1="-9" x2="-9" y1="${G.concTop}" y2="${G.bisTop + G.bisH}" pointer-events="none"/>`;
+  if (op && manual) {
+    // dosing events: boluses as flags on the concentration chart, infusion changes as handles on the infusion strip
+    (r.events || []).forEach((ev, i) => {
+      if (ev.t > D) return;
+      const on = sel && sel.id === r.id && sel.i === i && sel.evt;
+      if (ev.kind === 'bolus') {
+        const x = X(ev.t);
+        s += `<line x1="${x}" x2="${x}" y1="${G.concTop}" y2="${Yr(0)}" stroke="${c}" stroke-width="1.5" stroke-dasharray="2 3" pointer-events="none"/>`;
+        s += `<g class="handle evt${on ? ' sel' : ''}" data-role="evt" data-i="${i}" tabindex="0" role="button" aria-label="Bolus ${ev.dose} µg at ${fmtMin(ev.t)}"><rect x="${x - 12}" y="${G.concTop - 2}" width="24" height="22" fill="transparent"/><path class="vis" d="M${x - 6},${G.concTop + 1}L${x + 6},${G.concTop + 1}L${x},${G.concTop + 11}Z" stroke="${c}"/><text class="lbl evt-lbl" x="${x + 9}" y="${G.concTop + 10}" pointer-events="none">${ev.dose} µg</text></g>`;
+      } else {
+        const v = ev.rate * (MODELS[r.model].rateMul || 1);
+        s += `<g class="handle evt${on ? ' sel' : ''}" data-role="evt" data-i="${i}" tabindex="0" role="button" aria-label="Infusion ${v} ${MODELS[r.model].rateUnit} from ${fmtMin(ev.t)}"><circle cx="${X(ev.t)}" cy="${Yr(v)}" r="12" fill="transparent"/><circle class="vis" cx="${X(ev.t)}" cy="${Yr(v)}" r="5" stroke="${c}"/><text class="lbl evt-lbl" x="${X(ev.t) + 8}" y="${Yr(v) - 6}" pointer-events="none">${v === 0 ? 'stop' : +v.toFixed(3)}</text></g>`;
+      }
+    });
+  } else {
+    // target step line + handles (pump inputs)
+    const sch = r.schedule, tY = cc => Yc(toDisp(r, cc));
+    let td = '';
+    sch.forEach((p, i) => { const x0 = X(Math.min(p.t, D)), x1 = X(Math.min(i + 1 < sch.length ? sch[i + 1].t : D, D)); td += `${i ? 'L' : 'M'}${x0},${tY(p.c)}L${x1},${tY(p.c)}`; });
+    s += `<path d="${td}" fill="none" stroke="${c}" stroke-width="1.5" stroke-dasharray="5 4" pointer-events="none"/>`;
+    sch.forEach((p, i) => { if (p.t > D) return;
+      const on = sel && sel.id === r.id && sel.i === i && !sel.evt;
+      s += `<g class="handle${on ? ' sel' : ''}" data-role="handle" data-i="${i}" tabindex="0" role="button" aria-label="Target ${p.c} ${concU()} from ${p.t} min"><circle cx="${X(p.t)}" cy="${tY(p.c)}" r="12" fill="transparent"/><circle class="vis" cx="${X(p.t)}" cy="${tY(p.c)}" r="5.5" stroke="${c}"/><text class="lbl" x="${X(p.t) + 9}" y="${tY(p.c) - 8}" pointer-events="none">${i === 0 && p.c === 0 ? '' : (i === 0 ? (r.mode === 'effect' ? 'Ce' : 'Cp') + ' target ' : '') + p.c + (op ? ' ng/mL' : '')}</text></g>`; });
+  }
+  s += `<line class="cross" id="r${r.id}-x" x1="-9" x2="-9" y1="${G.concTop}" y2="${yAx}" pointer-events="none"/>`;
   s += `</svg><div class="read" id="r${r.id}-read"></div>`;
   const pop = host.querySelector('.pop');
   host.innerHTML = s; if (pop) host.appendChild(pop);
-  host._g = { X, Yc, pw, W, D };
+  host._g = { X, Yc, Yr, rateTop, pw, W, D };
   updateRead(r);
 }
 
 function ptInfo(r) {
   const el = document.getElementById(`r${r.id}-ptinfo`); if (!el || !r.patient) return;
   const p = r.patient, b = p.weight / (p.height / 100) ** 2;
-  el.innerHTML = isFinite(b) && b > 0 ? `BMI <b>${b.toFixed(1)}</b> · Ce50 <b>${eleveldCe50(+p.age).toFixed(2)}</b> µg/mL` : '';
+  el.innerHTML = !(isFinite(b) && b > 0) ? '' : OP() ? `BMI <b>${b.toFixed(1)}</b> · remifentanil EC50 <b>${opioidEC50('remi', +p.age).toFixed(1)}</b> ng/mL` : `BMI <b>${b.toFixed(1)}</b> · Ce50 <b>${eleveldCe50(+p.age).toFixed(2)}</b> µg/mL`;
 }
 function renderSide() {
   for (const r of state.runs) ptInfo(r);
@@ -613,6 +784,16 @@ function renderSide() {
     if (!st) continue;
     if (!res || res.error) { st.innerHTML = ''; ch.innerHTML = res ? `<div class="chip err">✕ ${esc(res.error)}</div>` : ''; continue; }
     const s = res.s, w = +patientOf(r).weight;
+    if (OP()) {
+      const off = s.tEnd == null ? 'dosing not stopped' : `−50% <b>${s.off50 === Infinity ? '>' + fmtMin(dur() - s.tEnd) : fmtMin(s.off50)}</b>, −80% <b>${s.off80 === Infinity ? '>' + fmtMin(dur() - s.tEnd) : fmtMin(s.off80)}</b> min`;
+      const pk = s.peaks && s.peaks.length ? `first bolus peaks at <b>+${fmtMin(s.peaks[0].dt)}</b> min` : '';
+      st.innerHTML = (isManual(r) ? '' : `<span>To Ce 95% of target: <b>${fmtMin(s.tReach)}</b> min, <b>${s.doseReach == null ? '—' : s.doseReach.toFixed(0)}</b> µg</span>`)
+        + `<span>Peak Ce <b>${fmtC(s.peakCe)}</b> ng/mL (<b>${s.peakCePct.toFixed(0)}%</b> of EC50)${pk ? '; ' + pk : ''}</span>`
+        + `<span>Total <b>${s.total.toFixed(0)}</b> µg (${(s.total / w).toFixed(2)} µg/kg)</span>`
+        + `<span>After dosing ends, Ce ${off}</span>`;
+      ch.innerHTML = res.p.warnings.map(x => `<div class="chip">⚠ ${esc(x)}</div>`).join('');
+      continue;
+    }
     st.innerHTML = `<span>To Ce 95% of target: <b>${fmtMin(s.tReach)}</b> min, <b>${s.doseReach == null ? '—' : s.doseReach.toFixed(0)}</b> mg${s.doseReach == null ? '' : ` (${(s.doseReach / w).toFixed(2)} mg/kg)`}</span>
       <span>Total <b>${s.total.toFixed(0)}</b> mg (${(s.total / state.conc).toFixed(1)} mL) · peak Cp <b>${s.peakCp.toFixed(1)}</b></span>
       <span>Ce ≤ ${state.wakeCe} after stop: <b>${s.wake == null ? 'no stop' : fmtMin(s.wake)}</b>${s.wake == null || s.wake === Infinity ? '' : ' min'}</span>`;
@@ -627,16 +808,21 @@ function updateRead(r) {
   if (!res || res.error) { el.innerHTML = ''; return; }
   const o = res.out;
   let i, lab;
-  if (hoverT == null) { ln.setAttribute('x1', -9); ln.setAttribute('x2', -9); el.innerHTML = scales.rateClipped ? `<span>Infusion strip clipped at ${scales.rate} mL/h (boluses up to ${scales.rateMax.toFixed(0)})</span>` : ''; return; }
+  if (hoverT == null) { ln.setAttribute('x1', -9); ln.setAttribute('x2', -9); el.innerHTML = !OP() && scales.rateClipped ? `<span>Infusion strip clipped at ${scales.rate} mL/h (boluses up to ${scales.rateMax.toFixed(0)})</span>` : ''; return; }
   i = Math.min(o.t.length - 1, Math.max(0, Math.round(hoverT / DT)));
   ln.setAttribute('x1', g.X(o.t[i])); ln.setAttribute('x2', g.X(o.t[i]));
+  if (OP()) {
+    const m = MODELS[r.model], rv = isManual(r) ? `${+rateDisp(r, o.rate[i]).toFixed(3)} ${m.rateUnit}` : `${(o.rate[i] / +patientOf(r).weight).toFixed(3)} µg/kg/min`;
+    el.innerHTML = `<span>${fmtMin(o.t[i])}</span><span>Cp <b>${fmtC(o.cp[i])}</b> (${o.cpPct[i].toFixed(0)}%)</span><span>Ce <b>${fmtC(o.ce[i])}</b> ng/mL (<b>${o.cePct[i].toFixed(0)}%</b>)</span><span>Infusion <b>${rv}</b></span><span>Dose <b>${o.cum[i].toFixed(0)}</b> µg</span>`;
+    return;
+  }
   const rml = o.rate[i] * 60 / state.conc;
   el.innerHTML = `<span>${fmtMin(o.t[i])}</span><span>Cp <b>${o.cp[i].toFixed(2)}</b></span><span>Ce <b>${o.ce[i].toFixed(2)}</b></span><span>Rate <b>${rml.toFixed(0)}</b> mL/h</span><span>Dose <b>${o.cum[i].toFixed(0)}</b> mg</span>${(r.model === 'eleveld' || state.bisAll) ? `<span>BIS <b>${o.bis[i].toFixed(0)}</b></span>` : ''}`;
 }
 
 function renderParams() {
   const ok = state.runs.filter(r => results[r.id] && !results[r.id].error);
-  const rows = [['V1, L', p => p.V1, 2], ['V2, L', p => p.V2, 1], ['V3, L', p => p.V3, 0], ['CL, L/min', p => p.CL, 2], ['Q2, L/min', p => p.Q2, 2], ['Q3, L/min', p => p.Q3, 2], ['k10, /min', p => p.k10, 3], ['ke0, /min', p => p.ke0, 3], ['Ce50 (BIS), µg/mL', p => p.ce50, 2], ['Lean mass used, kg', p => p.lean ?? null, 1]];
+  const rows = [['V1, L', p => p.V1, 2], ['V2, L', p => p.V2, 1], ['V3, L', p => p.V3, 0], ['CL, L/min', p => p.CL, 2], ['Q2, L/min', p => p.Q2, 2], ['Q3, L/min', p => p.Q3, 2], ['k10, /min', p => p.k10, 3], ['ke0, /min', p => p.ke0, 3], OP() ? ['EC50 (EEG), ng/mL', p => p.ec50, 1] : ['Ce50 (BIS), µg/mL', p => p.ce50, 2], ['Lean mass used, kg', p => p.lean ?? null, 1]];
   let t = `<table><thead><tr><th>Parameter</th>${ok.map(r => `<th class="n">${esc(r.name)} · ${MODELS[r.model].short}</th>`).join('')}</tr></thead><tbody>`;
   for (const [lab, f, dp] of rows) t += `<tr><td>${lab}</td>${ok.map(r => { const v = f(results[r.id].p); return `<td class="n">${v == null ? '—' : v.toFixed(dp)}</td>`; }).join('')}</tr>`;
   document.getElementById('params').innerHTML = t + '</tbody></table>';
@@ -650,10 +836,10 @@ function openPop(r, i) {
   const host = document.getElementById(`r${r.id}-plot`), g = host._g, p = r.schedule[i];
   const pop = document.createElement('div'); pop.className = 'pop';
   pop.innerHTML = `<div class="row2"><label for="pop-t">From, min<input id="pop-t" type="number" min="0" max="${dur()}" step="0.5" value="${p.t}"${i === 0 ? ' disabled' : ''}></label>
-    <label for="pop-c">${r.mode === 'effect' ? 'Ce' : 'Cp'} target, µg/mL<input id="pop-c" type="number" min="0" max="20" step="0.1" value="${p.c}"></label></div>
+    <label for="pop-c">${r.mode === 'effect' ? 'Ce' : 'Cp'} target, ${concU()}<input id="pop-c" type="number" min="0" max="${OP() ? 60 : 20}" step="0.1" value="${p.c}"></label></div>
     <div class="btnrow"><button type="button" class="ghost del" data-pop="del"${i === 0 ? ' disabled' : ''}>Delete</button><span><button type="button" data-pop="stop">Stop (0)</button> <button type="button" data-pop="done">Done</button></span></div>`;
   let x = g.X(p.t) + 14; if (x + 220 > g.W) x = g.X(p.t) - 224;
-  pop.style.left = Math.max(4, x) + 'px'; pop.style.top = Math.max(4, Math.min(g.Yc(p.c) - 20, G.concTop + G.concH - 60)) + 'px';
+  pop.style.left = Math.max(4, x) + 'px'; pop.style.top = Math.max(4, Math.min(g.Yc(toDisp(r, p.c)) - 20, G.concTop + G.concH - 60)) + 'px';
   host.appendChild(pop);
   const tIn = pop.querySelector('#pop-t'), cIn = pop.querySelector('#pop-c');
   const apply = () => { const s = r.schedule[sel.i]; if (sel.i > 0) s.t = Math.min(dur(), Math.max(0.5, +tIn.value || 0)); s.c = Math.max(0, +cIn.value || 0); refresh(r, true); };
@@ -667,10 +853,56 @@ function openPop(r, i) {
   });
   setTimeout(() => cIn.focus(), 0); cIn.select && cIn.select();
 }
+// ---------- opioid dosing editor (bolus or infusion rate) ----------
+const DOSE_DEF = { fentanyl: { bolus: 100, inf: 1, bStep: 5, iStep: 0.25 }, alfentanil: { bolus: 1000, inf: 0.5, bStep: 50, iStep: 0.05 }, remi: { bolus: 50, inf: 0.15, bStep: 5, iStep: 0.01 } };
+function openEvtPop(r, i, tNew) {
+  closePop();
+  const m = MODELS[r.model], d = DOSE_DEF[r.model], adding = i == null, mul = m.rateMul || 1;
+  if (!r.events) r.events = [];
+  let kind = adding ? 'bolus' : r.events[i].kind;
+  if (!adding) { sel = { id: r.id, i, evt: true }; drawLane(r); }
+  const host = document.getElementById(`r${r.id}-plot`), g = host._g;
+  const t0 = adding ? tNew : r.events[i].t;
+  const valOf = k => adding ? (k === 'bolus' ? d.bolus : d.inf) : (k === 'bolus' ? r.events[i].dose : +(r.events[i].rate * mul).toFixed(4));
+  const pop = document.createElement('div'); pop.className = 'pop evtpop';
+  const body = () => `${adding ? `<div class="seg" role="group" aria-label="Type"><button type="button" data-kind="bolus" aria-pressed="${kind === 'bolus'}">Bolus</button><button type="button" data-kind="inf" aria-pressed="${kind === 'inf'}">Infusion rate</button></div>` : `<div class="evt-kind">${kind === 'bolus' ? 'Bolus' : 'Infusion rate change'}</div>`}
+    <div class="row2"><label for="pop-t">At, min<input id="pop-t" type="number" min="0" max="${dur()}" step="0.5" value="${t0}"></label>
+    <label for="pop-v">${kind === 'bolus' ? 'Dose, µg' : m.rateUnit}<input id="pop-v" type="number" min="0" step="${kind === 'bolus' ? d.bStep : d.iStep}" value="${valOf(kind)}"></label></div>
+    <p class="pop-note" id="pop-note"></p>
+    <div class="btnrow">${adding ? `<button type="button" class="ghost" data-pop="cancel">Cancel</button><button type="button" class="primary" data-pop="add">Add</button>` : `<button type="button" class="ghost del" data-pop="del">Delete</button><span>${kind === 'inf' ? '<button type="button" data-pop="stop">Stop (0)</button> ' : ''}<button type="button" data-pop="done">Done</button></span>`}</div>`;
+  pop.innerHTML = body();
+  let x = g.X(t0) + 14; if (x + 240 > g.W) x = g.X(t0) - 244;
+  pop.style.left = Math.max(4, x) + 'px'; pop.style.top = (G.concTop + 10) + 'px';
+  host.appendChild(pop);
+  const note = () => { const v = +pop.querySelector('#pop-v').value || 0, w = +patientOf(r).weight; pop.querySelector('#pop-note').textContent = kind === 'bolus' ? `${(v / w).toFixed(2)} µg/kg for ${w} kg` : `${(v / mul * w).toFixed(1)} µg/min for ${w} kg`; };
+  const wire = () => {
+    const tIn = pop.querySelector('#pop-t'), vIn = pop.querySelector('#pop-v');
+    note();
+    const apply = () => { if (adding) { note(); return; } const ev = r.events[sel.i]; ev.t = Math.min(dur(), Math.max(0, +tIn.value || 0)); const v = Math.max(0, +vIn.value || 0); if (kind === 'bolus') ev.dose = v; else ev.rate = v / mul; note(); refresh(r, true); };
+    tIn.addEventListener('input', apply); vIn.addEventListener('input', apply);
+    setTimeout(() => { vIn.focus(); vIn.select(); }, 0);
+  };
+  wire();
+  pop.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(!adding); if (e.key === 'Enter') { const add = pop.querySelector('[data-pop="add"]'); if (add) add.click(); else closePop(true); } });
+  pop.addEventListener('click', e => {
+    const k = e.target.closest('[data-kind]');
+    if (k) { kind = k.dataset.kind; const t = pop.querySelector('#pop-t').value; pop.innerHTML = body(); pop.querySelector('#pop-t').value = t; wire(); return; }
+    const a = e.target.closest('[data-pop]'); if (!a) return;
+    const act = a.dataset.pop;
+    if (act === 'add') {
+      const t = Math.min(dur(), Math.max(0, +pop.querySelector('#pop-t').value || 0)), v = Math.max(0, +pop.querySelector('#pop-v').value || 0);
+      r.events.push(kind === 'bolus' ? { t, kind, dose: v } : { t, kind, rate: v / mul });
+      r.events.sort((p, q) => p.t - q.t); closePop(false); refresh(r);
+    } else if (act === 'cancel') closePop(false);
+    else if (act === 'del') { r.events.splice(sel.i, 1); closePop(false); refresh(r); }
+    else if (act === 'stop') { pop.querySelector('#pop-v').value = 0; pop.querySelector('#pop-v').dispatchEvent(new Event('input')); }
+    else closePop(true);
+  });
+}
 function closePop(redraw) {
   document.querySelectorAll('.pop').forEach(p => p.remove());
   const had = sel; sel = null;
-  if (had && redraw) { const r = state.runs.find(x => x.id === had.id); if (r) { r.schedule.sort((a, b) => a.t - b.t); refresh(r); } }
+  if (had && redraw) { const r = state.runs.find(x => x.id === had.id); if (r) { r.schedule.sort((a, b) => a.t - b.t); if (r.events) r.events.sort((a, b) => a.t - b.t); refresh(r); } }
 }
 
 // refresh after a change to one run. During drags only that run is resimulated; scales/ghosts update on release.
@@ -690,7 +922,8 @@ function svgPoint(svg, e) { const rc = svg.getBoundingClientRect(), vb = svg.vie
 function toTC(r, pt) {
   const g = document.getElementById(`r${r.id}-plot`)._g;
   const t = Math.min(g.D, Math.max(0, (pt.x - G.l) / g.pw * g.D));
-  const c = Math.max(0, (G.concTop + G.concH - pt.y) / G.concH * scales.conc);
+  let c = Math.max(0, (G.concTop + G.concH - pt.y) / G.concH * scales.conc);
+  if (OP()) c = c * ec50Of(r) / 100;
   return { t: Math.round(t * 2) / 2, c: c < 0.15 ? 0 : Math.round(c * 10) / 10 };
 }
 const board = document.getElementById('board');
@@ -698,12 +931,13 @@ board.addEventListener('pointerdown', e => {
   if (e.button !== 0) return; // only the primary (left) button or a touch adds or drags targets
   const svg = e.target.closest('svg'); if (!svg) return;
   const r = state.runs.find(x => x.id === +svg.dataset.id); if (!r) return;
-  const h = e.target.closest('[data-role="handle"]');
+  const h = e.target.closest('[data-role="handle"], [data-role="evt"]');
   if (h) {
     const i = +h.dataset.i; const pt = svgPoint(svg, e);
-    drag = { r, i, x0: pt.x, y0: pt.y, moved: false };
+    drag = { r, i, x0: pt.x, y0: pt.y, moved: false, evt: h.dataset.role === 'evt' };
     e.preventDefault(); return;
   }
+  if (e.target.dataset.role === 'area' && OP() && isManual(r)) { openEvtPop(r, null, toTC(r, svgPoint(svg, e)).t); return; }
   if (e.target.dataset.role === 'area') {
     const { t, c } = toTC(r, svgPoint(svg, e));
     // click near an existing input in time edits it; otherwise adds a new one
@@ -720,6 +954,7 @@ window.addEventListener('pointermove', e => {
     const pt = svgPoint(curSvg(drag.r), e);
     if (!drag.moved && Math.hypot(pt.x - drag.x0, pt.y - drag.y0) < 4) return;
     drag.moved = true; closePop(false);
+    if (drag.evt) { const ev = drag.r.events[drag.i]; ev.t = toTC(drag.r, pt).t; sel = { id: drag.r.id, i: drag.i, evt: true }; refresh(drag.r, true); return; }
     const { t, c } = toTC(drag.r, pt); const s = drag.r.schedule[drag.i];
     s.c = c;
     if (drag.i > 0) { const lo = drag.r.schedule[drag.i - 1].t + 0.5, hi = drag.i + 1 < drag.r.schedule.length ? drag.r.schedule[drag.i + 1].t - 0.5 : dur(); s.t = Math.min(hi, Math.max(lo, t)); }
@@ -751,13 +986,15 @@ board.addEventListener('pointermove', e => {
 window.addEventListener('pointerup', e => {
   if (!drag) return;
   const d = drag; drag = null;
-  if (!d.moved) { openPop(d.r, d.i); return; }
+  if (!d.moved) { if (d.evt) openEvtPop(d.r, d.i); else openPop(d.r, d.i); return; }
+  if (d.evt) d.r.events.sort((a, b) => a.t - b.t);
   sel = null; refresh(d.r);
 });
 board.addEventListener('pointerleave', () => { tag.style.display = 'none'; if (!drag) { hoverT = null; for (const r of state.runs) updateRead(r); } });
 board.addEventListener('keydown', e => {
-  const h = e.target.closest('[data-role="handle"]'); if (!h || (e.key !== 'Enter' && e.key !== ' ')) return;
-  const r = state.runs.find(x => x.id === +h.closest('svg').dataset.id); e.preventDefault(); openPop(r, +h.dataset.i);
+  const h = e.target.closest('[data-role="handle"], [data-role="evt"]'); if (!h || (e.key !== 'Enter' && e.key !== ' ')) return;
+  const r = state.runs.find(x => x.id === +h.closest('svg').dataset.id); e.preventDefault();
+  if (h.dataset.role === 'evt') openEvtPop(r, +h.dataset.i); else openPop(r, +h.dataset.i);
 });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.pop') && !e.target.closest('[data-role]') && document.querySelector('.pop')) closePop(true); });
 
@@ -779,7 +1016,7 @@ board.addEventListener('change', e => {
   if (e.target.dataset.pk === 'sex') { const r = laneRun(e.target); if (r) { r.patient.sex = e.target.value; ptInfo(r); simAll(); drawAll(); } return; }
   const r = laneRun(e.target); const k = e.target.dataset.k; if (!r || (k !== 'model' && k !== 'sex')) return;
   r[k] = e.target.value;
-  if (k === 'model') r.mode = r.model === 'marsh_dip' ? 'plasma' : 'effect'; // each model's default targeting
+  if (k === 'model') r.mode = OP() ? (MODELS[r.model].tci && !isManual(r) ? r.mode : 'manual') : r.model === 'marsh_dip' ? 'plasma' : 'effect'; // each model's default dosing
   save(); simAll(); if (k === 'model') renderBoard(); else drawAll();
 });
 board.addEventListener('click', e => {
@@ -787,7 +1024,7 @@ board.addEventListener('click', e => {
   if (b.id === 'sbs') { openAnim(animatable(), b); return; }
   if (b.id === 'addpt') {
     if (state.runs.length >= MAX_RUNS) return; const slot = freeSlot();
-    state.runs.push({ id: state.nextId++, slot, name: 'Run ' + LETTERS[slot], model: 'eleveld', mode: 'effect', opiates: false, schedule: [{ t: 0, c: 0 }], patient: { ...state.patient } });
+    state.runs.push({ ...newRun(slot), patient: { ...state.patient } });
     save(); simAll(); renderBoard();
     const f = document.getElementById(`r${state.runs[state.runs.length - 1].id}-age`); if (f) { f.focus(); f.select(); }
     return;
@@ -795,7 +1032,7 @@ board.addEventListener('click', e => {
   if (b.id === 'add') {
     if (state.runs.length >= MAX_RUNS) return; const slot = freeSlot();
     // every new run starts clean; the shared patient applies automatically
-    state.runs.push({ id: state.nextId++, slot, name: 'Run ' + LETTERS[slot], model: 'eleveld', mode: 'effect', opiates: false, schedule: [{ t: 0, c: 0 }] });
+    state.runs.push(newRun(slot));
     save(); simAll(); renderBoard(); return;
   }
   const r = laneRun(b); if (!r) return;
@@ -812,7 +1049,7 @@ board.addEventListener('click', e => {
     Object.assign(copy, { id: state.nextId++, slot, name: 'Run ' + LETTERS[slot] });
     state.runs.splice(state.runs.indexOf(r) + 1, 0, copy);
   } else if (act === 'remove') state.runs = state.runs.filter(x => x !== r);
-  else if (act === 'sched-all') for (const x of state.runs) x.schedule = r.schedule.map(s => ({ ...s }));
+  else if (act === 'sched-all') for (const x of state.runs) { x.schedule = r.schedule.map(s => ({ ...s })); x.events = (r.events || []).map(s => ({ ...s })); if (OP() && !MODELS[x.model].tci) x.mode = 'manual'; else if (OP()) x.mode = r.mode; }
   else return;
   save(); simAll(); renderBoard();
 });
@@ -824,7 +1061,32 @@ function openLog(r, opener) {
   const res = results[r.id], pt = patientOf(r), w = +pt.weight;
   const steps = r.schedule.slice().sort((a, b) => a.t - b.t).filter((s, i) => !(i === 0 && s.c === 0));
   let rows = '';
+  const op = OP(), mU = massU(), cu = concU();
   if (!res || res.error) rows = `<tr><td colspan="5">${esc(res ? res.error : 'No results yet.')}</td></tr>`;
+  else if (op && !hasDosing(r)) rows = `<tr><td colspan="5" class="empty-row">No doses yet. Click the chart to add a bolus or infusion${MODELS[r.model].tci ? ', or set a TCI target' : ''}.</td></tr>`;
+  else if (op) {
+    // opioid log: every dose or target change, plus the peak after each bolus
+    const o = res.out, at = t => Math.min(o.t.length - 1, Math.round(t / DT)), m = MODELS[r.model], mul = m.rateMul || 1;
+    const cell = i => `<td class="n">${fmtC(o.cp[i])} <span class="sub">${o.cpPct[i].toFixed(0)}%</span></td><td class="n">${fmtC(o.ce[i])} <span class="sub">${o.cePct[i].toFixed(0)}%</span></td>`;
+    const dose = i => `<td class="n">${o.cum[i].toFixed(0)} ${mU} <span class="sub">${(o.cum[i] / w).toFixed(2)} ${mU}/kg</span></td>`;
+    const list = [];
+    if (isManual(r)) {
+      let prev = 0;
+      for (const ev of r.events.slice().sort((a, b) => a.t - b.t)) {
+        if (ev.t > dur()) continue;
+        if (ev.kind === 'bolus') list.push([ev.t, `Bolus ${ev.dose} µg (${(ev.dose / w).toFixed(2)} µg/kg)`]);
+        else { const v = +(ev.rate * mul).toFixed(4); list.push([ev.t, v === 0 ? 'Stop infusion' : prev === 0 ? `Start infusion ${v} ${m.rateUnit}` : `Infusion ${prev} → ${v} ${m.rateUnit}`]); prev = v; }
+      }
+    } else {
+      const lab = r.mode === 'effect' ? 'Ce' : 'Cp'; let prev = null;
+      for (const s of steps) { if (s.t > dur()) continue; list.push([s.t, s.c === 0 ? 'Stop infusion' : prev === null || prev === 0 ? `Start TCI: ${lab} target ${s.c} ng/mL` : `${lab} target ${prev} → ${s.c} ng/mL`]); prev = s.c; }
+    }
+    for (const pk of res.s.peaks || []) list.push([pk.t, `<span class="peak-row">Peak effect, ${fmtMin(pk.dt)} after bolus</span>`, true]);
+    list.sort((a, b) => a[0] - b[0]);
+    for (const [t, what, isPeak] of list) { const i = at(t); rows += `<tr${isPeak ? ' class="peak-tr"' : ''}><td class="n">${fmtMin(t)}</td><td>${what}</td>${dose(i)}${cell(i)}</tr>`; }
+    const iE = o.t.length - 1;
+    rows += `<tr class="end-row"><td class="n">${fmtMin(o.t[iE])}</td><td>End of simulation</td>${dose(iE)}${cell(iE)}</tr>`;
+  }
   else if (!steps.length) rows = `<tr><td colspan="5" class="empty-row">No interventions yet. Click the chart to set a target.</td></tr>`;
   else {
     const o = res.out, at = t => Math.min(o.t.length - 1, Math.round(t / DT));
@@ -843,11 +1105,11 @@ function openLog(r, opener) {
   const d = document.createElement('div');
   d.id = 'log-dlg'; d.className = 'dlg-back'; d._back = opener;
   d.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="log-h">
-    <div class="dlg-head"><div><h2 id="log-h">${esc(r.name)} · summary</h2><p>${MODELS[r.model].label} · ${r.mode === 'effect' ? 'effect-site' : 'plasma'} targeting · ${r.patient ? 'own patient: ' : ''}${pt.age} y, ${pt.weight} kg, ${pt.height} cm, ${pt.sex === 'M' ? 'male' : 'female'}</p></div>
+    <div class="dlg-head"><div><h2 id="log-h">${esc(r.name)} · summary</h2><p>${MODELS[r.model].label} · ${isManual(r) ? 'boluses and infusions' : (r.mode === 'effect' ? 'effect-site' : 'plasma') + (op ? ' TCI' : ' targeting')} · ${r.patient ? 'own patient: ' : ''}${pt.age} y, ${pt.weight} kg, ${pt.height} cm, ${pt.sex === 'M' ? 'male' : 'female'}</p></div>
       <button type="button" class="ghost dlg-x" data-close aria-label="Close">✕</button></div>
-    <div class="scroll"><table class="logtable"><thead><tr><th class="n">Time</th><th>Intervention</th><th class="n">Total dose so far</th><th class="n">Cp, µg/mL</th><th class="n">Ce, µg/mL</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="scroll"><table class="logtable"><thead><tr><th class="n">Time</th><th>Intervention</th><th class="n">Total dose so far</th><th class="n">Cp, ${cu}${op ? ' (% EC50)' : ''}</th><th class="n">Ce, ${cu}${op ? ' (% EC50)' : ''}</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="dlg-foot"><p class="dlg-note">Dose, Cp and Ce are the values at the moment of each change, before it takes effect.</p>
-      <button type="button" class="primary showme" data-show${steps.some(s => s.c > 0) && res && !res.error ? '' : ' disabled title="Set a target on the chart first"'}><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Show me</button>${animatable().length > 1 ? `<button type="button" data-sbs class="sbs-btn">Show side by side</button>` : ''}</div></div>`;
+      <button type="button" class="primary showme" data-show${hasDosing(r) && res && !res.error ? '' : ' disabled title="Add a dose or target on the chart first"'}><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Show me</button>${animatable().length > 1 ? `<button type="button" data-sbs class="sbs-btn">Show side by side</button>` : ''}</div></div>`;
   document.body.appendChild(d);
   d.addEventListener('click', e => {
     if (e.target.closest('[data-show]')) { openAnim(r, opener); return; }
@@ -863,7 +1125,7 @@ function closeAnim() {
   const d = document.getElementById('anim-dlg');
   if (d) { cancelAnimationFrame(d._raf); const back = d._back; d.remove(); if (back && document.body.contains(back)) back.focus(); }
 }
-const animatable = () => state.runs.filter(r => results[r.id] && !results[r.id].error && r.schedule.some(s => s.c > 0));
+const animatable = () => state.runs.filter(r => results[r.id] && !results[r.id].error && hasDosing(r));
 function openAnim(runsIn, opener) {
   closeAnim(); closeLog();
   const runs = (Array.isArray(runsIn) ? runsIn : [runsIn]).filter(r => results[r.id] && !results[r.id].error);
@@ -897,7 +1159,7 @@ function openAnim(runsIn, opener) {
       <text id="${I('m-' + key)}" x="${b.cx}" y="${b.y + b.s + 80}" text-anchor="middle" class="t-val"></text>
     </g>`;
     const html = `<section class="anim-panel" aria-label="${esc(r.name)}">
-      ${multi ? `<div class="ap-head"><h3>${esc(r.name)} <span>${MODELS[r.model].label} · ${r.mode === 'effect' ? 'effect-site' : 'plasma'} · ${patientOf(r).age} y, ${patientOf(r).weight} kg${r.patient ? ' (own patient)' : ''}</span></h3><span class="ap-target" id="${I('tg')}"></span></div>` : ''}
+      ${multi ? `<div class="ap-head"><h3>${esc(r.name)} <span>${MODELS[r.model].label} · ${isManual(r) ? 'bolus/infusion' : r.mode === 'effect' ? 'effect-site' : 'plasma'} · ${patientOf(r).age} y, ${patientOf(r).weight} kg${r.patient ? ' (own patient)' : ''}</span></h3><span class="ap-target" id="${I('tg')}"></span></div>` : ''}
       <div class="anim-stage"><svg viewBox="0 0 ${VB.w} ${VB.h}" role="img" aria-label="${esc(r.name)}: animated compartment model showing drug moving between V1, V2, V3, the effect site and elimination">
       <defs><marker id="${I('ah')}" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--ink-2)"/></marker></defs>
       <rect x="${P.x}" y="${P.y}" width="${P.w}" height="${P.h}" rx="8" class="box"/>
@@ -930,18 +1192,19 @@ function openAnim(runsIn, opener) {
       <text id="${I('l-q3')}" x="${(v1.x + v1.s + v3.x) / 2}" y="${CY + 24}" text-anchor="middle" class="t-val"></text>
       ${tank('v2', v2)}${tank('v1', v1)}${tank('v3', v3)}
       </svg></div></section>`;
-    return { r, k, p, o, I, T, B, html, off: { inf: 0, cl: 0, ke: 0, q2: 0, q3: 0 }, showBis: r.model === 'eleveld' || state.bisAll };
+    return { r, k, p, o, I, T, B, html, off: { inf: 0, cl: 0, ke: 0, q2: 0, q3: 0 }, showBis: !p.opioid && (r.model === 'eleveld' || state.bisAll),
+      fscale: p.opioid ? p.ec50 * 3 : 20 }; // flow size that counts as "large" for this drug
   }
 
   const panels = runs.map(panel);
-  const marks = [...new Map(runs.flatMap(r => r.schedule.filter((s, i) => !(i === 0 && s.c === 0) && s.t <= D).map(s => [s.t, s]))).values()]
+  const marks = [...new Map(runs.flatMap(r => (isManual(r) ? (r.events || []) : r.schedule.filter((s, i) => !(i === 0 && s.c === 0))).filter(s => s.t <= D).map(s => [s.t, s]))).values()]
     .map(s => `<span class="tl-mark" style="left:${s.t / D * 100}%" title="${fmtMin(s.t)}"></span>`).join('');
   const r0 = runs[0];
   const d = document.createElement('div');
   d.id = 'anim-dlg'; d.className = 'dlg-back'; d._back = opener;
   d.innerHTML = `<div class="dlg anim${multi ? ' multi' : ''}" role="dialog" aria-modal="true" aria-labelledby="anim-h">
     <div class="dlg-head"><div><h2 id="anim-h">${multi ? `Side by side · ${runs.map(r => esc(r.name)).join(', ')}` : esc(r0.name) + ' · inside the model'}</h2>
-      <p>${multi ? '' : `${MODELS[r0.model].label} · ${r0.mode === 'effect' ? 'effect-site' : 'plasma'} targeting · `}${multi ? (runs.some(r => r.patient) ? 'Patients differ between panels. ' : `${state.patient.age} y, ${state.patient.weight} kg. `) : `${patientOf(r0).age} y, ${patientOf(r0).weight} kg. `}Tank areas are to scale with volume${multi ? ' (same scale in every panel)' : ''}; a full tank = ${ctop} µg/mL.</p></div>
+      <p>${multi ? '' : `${MODELS[r0.model].label} · ${isManual(r0) ? 'boluses and infusions' : (r0.mode === 'effect' ? 'effect-site' : 'plasma') + ' targeting'} · `}${multi ? (runs.some(r => r.patient) ? 'Patients differ between panels. ' : `${state.patient.age} y, ${state.patient.weight} kg. `) : `${patientOf(r0).age} y, ${patientOf(r0).weight} kg. `}Tank areas are to scale with volume${multi ? ' (same scale in every panel)' : ''}; a full tank = ${OP() ? ctop + '% of EC50' : ctop + ' µg/mL'}.</p></div>
       <button type="button" id="an-close" class="an-close" data-close>Close animation</button></div>
     <div class="anim-grid">${panels.map(x => x.html).join('')}</div>
     <div class="anim-bar">
@@ -964,31 +1227,34 @@ function openAnim(runsIn, opener) {
     const c1 = val(o.cp), ce = val(o.ce), a1 = val(o.a1), a2 = val(o.a2), a3 = val(o.a3);
     const c2 = a2 / p.V2, c3 = a3 / p.V3, cum = val(o.cum);
     const i = Math.min(N, Math.floor(t / DT)), rate = t >= D ? 0 : o.rate[i], tgt = o.target[i];
-    const setFill = (key, c) => { const b = T[key], h = Math.min(c / ctop, 1) * b.s, el = $(I('fill-' + key)); el.setAttribute('y', b.y + b.s - h); el.setAttribute('height', h); $(I('edge-' + key)).classList.toggle('over', c > ctop); };
+    const cu = concU(), mu = massU(), disp = c => p.opioid ? c / p.ec50 * 100 : c;
+    const setFill = (key, c0) => { const c = disp(c0), b = T[key], h = Math.min(c / ctop, 1) * b.s, el = $(I('fill-' + key)); el.setAttribute('y', b.y + b.s - h); el.setAttribute('height', h); $(I('edge-' + key)).classList.toggle('over', c > ctop); };
     setFill('v1', c1); setFill('v2', c2); setFill('v3', c3);
-    const hb = Math.min(ce / ctop, 1) * B.r * 2; $(I('fill-b')).setAttribute('y', B.cy + B.r - hb); $(I('fill-b')).setAttribute('height', hb);
-    $(I('c-v1')).textContent = c1.toFixed(2) + ' µg/mL'; $(I('m-v1')).textContent = a1.toFixed(0) + ' mg';
-    $(I('c-v2')).textContent = c2.toFixed(2) + ' µg/mL'; $(I('m-v2')).textContent = a2.toFixed(0) + ' mg';
-    $(I('c-v3')).textContent = c3.toFixed(2) + ' µg/mL'; $(I('m-v3')).textContent = a3.toFixed(0) + ' mg';
-    $(I('c-b')).textContent = 'Ce ' + ce.toFixed(2) + ' µg/mL';
-    $(I('bis-b')).textContent = P.showBis ? 'BIS ' + val(o.bis).toFixed(0) + (r.model === 'eleveld' ? '' : ' (est.)') : '';
-    $(I('pump-rate')).textContent = (rate * 60 / state.conc).toFixed(0) + ' mL/h';
-    $(I('pump-cum')).textContent = cum.toFixed(0) + ' mg';
-    $(I('sink-amt')).textContent = Math.max(0, cum - a1 - a2 - a3).toFixed(0) + ' mg';
+    const hb = Math.min(disp(ce) / ctop, 1) * B.r * 2; $(I('fill-b')).setAttribute('y', B.cy + B.r - hb); $(I('fill-b')).setAttribute('height', hb);
+    const fc = c => p.opioid ? fmtC(c) : c.toFixed(2);
+    $(I('c-v1')).textContent = fc(c1) + ' ' + cu; $(I('m-v1')).textContent = a1.toFixed(0) + ' ' + mu;
+    $(I('c-v2')).textContent = fc(c2) + ' ' + cu; $(I('m-v2')).textContent = a2.toFixed(0) + ' ' + mu;
+    $(I('c-v3')).textContent = fc(c3) + ' ' + cu; $(I('m-v3')).textContent = a3.toFixed(0) + ' ' + mu;
+    $(I('c-b')).textContent = 'Ce ' + fc(ce) + ' ' + cu;
+    $(I('bis-b')).textContent = p.opioid ? `${disp(ce).toFixed(0)}% of EC50` : P.showBis ? 'BIS ' + val(o.bis).toFixed(0) + (r.model === 'eleveld' ? '' : ' (est.)') : '';
+    $(I('pump-rate')).textContent = !p.opioid ? (rate * 60 / state.conc).toFixed(0) + ' mL/h' : isManual(r) ? `${+rateDisp(r, rate).toFixed(3)} ${MODELS[r.model].rateUnit}` : `${(rate / +patientOf(r).weight).toFixed(3)} µg/kg/min`;
+    $(I('pump-cum')).textContent = cum.toFixed(0) + ' ' + mu;
+    $(I('sink-amt')).textContent = Math.max(0, cum - a1 - a2 - a3).toFixed(0) + ' ' + mu;
     const fInf = rate, fCl = p.CL * c1, fQ2 = p.Q2 * (c1 - c2), fQ3 = p.Q3 * (c1 - c3), fKe = p.ke0 * (c1 - ce);
-    $(I('l-inf')).textContent = `${fInf.toFixed(1)} mg/min`;
-    $(I('l-cl')).textContent = `${fCl.toFixed(1)} mg/min out`;
-    $(I('l-q2')).textContent = `${Math.abs(fQ2).toFixed(1)} mg/min ${fQ2 >= 0 ? '→ V2' : '→ V1'}`;
-    $(I('l-q3')).textContent = `${Math.abs(fQ3).toFixed(1)} mg/min ${fQ3 >= 0 ? '→ V3' : '→ V1'}`;
+    $(I('l-inf')).textContent = `${fInf.toFixed(1)} ${mu}/min`;
+    $(I('l-cl')).textContent = `${fCl.toFixed(1)} ${mu}/min out`;
+    $(I('l-q2')).textContent = `${Math.abs(fQ2).toFixed(1)} ${mu}/min ${fQ2 >= 0 ? '→ V2' : '→ V1'}`;
+    $(I('l-q3')).textContent = `${Math.abs(fQ3).toFixed(1)} ${mu}/min ${fQ3 >= 0 ? '→ V3' : '→ V1'}`;
     const flows = { inf: fInf, cl: fCl, q2: fQ2, q3: fQ3, ke: fKe * 8 };
     for (const key in flows) {
       const f = flows[key], a = Math.abs(f), el = $(I('f-' + key));
-      el.style.strokeWidth = (1.5 + Math.min(a / 20, 1) * 4.5).toFixed(2);
-      el.style.opacity = a < 0.05 ? 0.18 : 1;
+      el.style.strokeWidth = (1.5 + Math.min(a / P.fscale, 1) * 4.5).toFixed(2);
+      el.style.opacity = a < P.fscale * 0.0025 ? 0.18 : 1;
       el.setAttribute('marker-end', f >= 0 ? `url(#${I('ah')})` : ''); el.setAttribute('marker-start', f < 0 ? `url(#${I('ah')})` : '');
-      if (!reduce && dtReal) { P.off[key] -= Math.sign(f) * Math.min(4 + Math.sqrt(a) * 14, 90) * dtReal; el.style.strokeDashoffset = P.off[key].toFixed(1); }
+      if (!reduce && dtReal) { P.off[key] -= Math.sign(f) * Math.min(4 + Math.sqrt(a / P.fscale) * 62, 90) * dtReal; el.style.strokeDashoffset = P.off[key].toFixed(1); }
     }
-    $(I('tg')).textContent = tgt > 0 ? `${r.mode === 'effect' ? 'Ce' : 'Cp'} target ${tgt} µg/mL` : (t > 0 && o.target.slice(0, i + 1).some(v => v > 0) ? 'Infusion stopped' : 'No target yet');
+    $(I('tg')).textContent = isManual(r) ? (rate > 0 ? `Infusing ${+rateDisp(r, rate).toFixed(3)} ${MODELS[r.model].rateUnit}` : cum > 0 ? 'No infusion running' : 'No dose yet')
+      : tgt > 0 ? `${r.mode === 'effect' ? 'Ce' : 'Cp'} target ${tgt} ${cu}` : (t > 0 && o.target.slice(0, i + 1).some(v => v > 0) ? 'Infusion stopped' : 'No target yet');
   }
   function render(t, dtReal) {
     for (const P of panels) renderPanel(P, t, dtReal);
@@ -1052,23 +1318,51 @@ function marshAlert(r) {
 }
 
 // ---------- globals ----------
-const GL = { duration: 'g-duration', conc: 'g-conc', maxRate: 'g-max', wakeCe: 'g-wake' };
+const GL = [['duration', 'g-duration'], ['conc', 'g-conc'], ['conc', 'g-rconc'], ['maxRate', 'g-max'], ['wakeCe', 'g-wake']];
 const PT = { age: 'p-age', weight: 'p-weight', height: 'p-height', sex: 'p-sex' };
 function showBMI() {
   const p = state.patient, ok = ['age', 'weight', 'height'].every(k => +document.getElementById(PT[k]).value > 0) && p.sex;
   const b = p.weight / (p.height / 100) ** 2;
-  document.getElementById('p-bmi').innerHTML = ok ? `<span>BMI <b>${b.toFixed(1)}</b></span><span title="Effect-site concentration for 50% of maximal BIS effect, Eleveld PD model (age-adjusted)">Ce50 <b>${eleveldCe50(+p.age).toFixed(2)}</b> µg/mL</span>` : '';
+  document.getElementById('p-bmi').innerHTML = !ok ? '' : OP()
+    ? `<span>BMI <b>${b.toFixed(1)}</b></span><span title="EEG EC50 for remifentanil at this age (Minto 1997). Fentanyl 6.9 and alfentanil 520 ng/mL are fixed adult values.">Remifentanil EC50 <b>${opioidEC50('remi', +p.age).toFixed(1)}</b> ng/mL</span>`
+    : `<span>BMI <b>${b.toFixed(1)}</b></span><span title="Effect-site concentration for 50% of maximal BIS effect, Eleveld PD model (age-adjusted)">Ce50 <b>${eleveldCe50(+p.age).toFixed(2)}</b> µg/mL</span>`;
 }
 for (const [k, id] of Object.entries(PT)) document.getElementById(id).addEventListener(k === 'sex' ? 'change' : 'input', e => {
   const v = k === 'sex' ? e.target.value : +e.target.value; if (k !== 'sex' && !(v > 0)) { showBMI(); return; }
   state.patient[k] = v; showBMI(); clearTimeout(window._pt); window._pt = setTimeout(() => { simAll(); drawAll(); }, 120);
 });
 function syncGlobals() {
-  for (const [k, id] of Object.entries(PT)) document.getElementById(id).value = state.patient[k]; showBMI(); for (const [k, id] of Object.entries(GL)) document.getElementById(id).value = state[k]; document.getElementById('g-bis').checked = !!state.bisAll; document.getElementById('g-ghost').checked = state.ghost !== false; }
-for (const [k, id] of Object.entries(GL)) document.getElementById(id).addEventListener('input', e => { const v = +e.target.value; if (v > 0) { state[k] = v; clearTimeout(window._gt); window._gt = setTimeout(() => { save(); simAll(); drawAll(); }, 150); } });
+  for (const [k, id] of Object.entries(PT)) document.getElementById(id).value = state.patient[k]; showBMI(); for (const [k, id] of GL) document.getElementById(id).value = state[k]; document.getElementById('g-bis').checked = !!state.bisAll; document.getElementById('g-ghost').checked = state.ghost !== false; }
+for (const [k, id] of GL) document.getElementById(id).addEventListener('input', e => { const v = +e.target.value; if (v > 0) { state[k] = v; clearTimeout(window._gt); window._gt = setTimeout(() => { save(); simAll(); drawAll(); }, 150); } });
 document.getElementById('g-bis').addEventListener('change', e => { state.bisAll = e.target.checked; save(); drawAll(); });
 document.getElementById('g-ghost').addEventListener('change', e => { state.ghost = e.target.checked; save(); drawAll(); });
-document.getElementById('reset').addEventListener('click', () => { state = emptyState(); syncGlobals(); save(); simAll(); renderBoard(); });
+document.getElementById('reset').addEventListener('click', () => {
+  // clears the current screen; the shared patient is reset for both screens
+  const fresh = emptyState();
+  screens[state.kind] = OP() ? emptyOpState(fresh.patient) : fresh;
+  const other = OP() ? 'propofol' : 'opioid'; screens[other].patient = screens[state.kind].patient;
+  state = screens[state.kind]; for (const k in results) delete results[k];
+  syncGlobals(); save(); simAll(); renderBoard();
+});
+
+// ---------- Propofol | Opioids switch ----------
+const SCREEN_TEXT = {
+  propofol: ['Propofol TCI simulator', 'Start a simulation, then click its chart to add a target change at that time. Drag a handle to move it, or click it to type exact values.'],
+  opioid: ['Opioid simulator', 'Compare fentanyl, alfentanil and remifentanil. Click a chart to add a bolus or infusion change (or a remifentanil TCI target). Effect is shown as a % of each drug’s EEG EC50.']
+};
+function setScreen(kind) {
+  if (state.kind === kind) return;
+  closePop(false); closeLog(); closeAnim(); closeAlert();
+  screens[kind].patient = state.patient;          // the shared patient follows you between screens
+  state = screens[kind]; results = resultsBy[kind];
+  document.body.classList.toggle('op', kind === 'opioid');
+  document.querySelectorAll('[data-screen]').forEach(b => b.setAttribute('aria-pressed', b.dataset.screen === kind));
+  document.getElementById('app-title').textContent = SCREEN_TEXT[kind][0];
+  document.getElementById('app-hint').textContent = SCREEN_TEXT[kind][1];
+  document.title = kind === 'opioid' ? 'Opioid Simulator' : 'Propofol TCI Simulator';
+  setGeom(); hoverT = null; syncGlobals(); simAll(); renderBoard();
+}
+document.querySelector('.screen-switch').addEventListener('click', e => { const b = e.target.closest('[data-screen]'); if (b) setScreen(b.dataset.screen); });
 
 let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { for (const r of state.runs) drawLane(r); }, 60); }).observe(board);
 syncGlobals(); simAll(); renderBoard();
