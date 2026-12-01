@@ -246,11 +246,11 @@ td.n, th.n { text-align: right; }
     <div><dt>k10</dt><dd>Elimination rate constant (CL ÷ V1): the fraction of drug in the central volume removed each minute.</dd></div>
     <div><dt>ke0</dt><dd>Effect-site rate constant: how fast brain concentration (Ce) catches up with plasma (Cp). Half-time = 0.693 ÷ ke0, e.g. 0.26/min ≈ 2.7 min.</dd></div>
     <div><dt>Ce50</dt><dd>The Ce that gives half the maximum fall in BIS (Eleveld PD model). It falls with age.</dd></div>
-    <div><dt>EC50 (opioids)</dt><dd>The opioid concentration giving half the maximal EEG effect: fentanyl 6.9 and alfentanil 520 ng/mL (Scott 1985), remifentanil 13.1 ng/mL at 40 y, falling with age (Minto 1997). Opioid charts show Ce as a % of this, which compares potency between drugs; it is not a dosing target.</dd></div>
+    <div><dt>EC50 (opioids)</dt><dd>The opioid concentration giving half the maximal EEG effect: fentanyl 6.9 and alfentanil 520 ng/mL (Scott 1985), remifentanil 13.1 ng/mL at 40 y, falling with age (Minto 1997) or a fixed 12.7 ng/mL (Eleveld 2017). Opioid charts show Ce as a % of this, which compares potency between drugs; it is not a dosing target.</dd></div>
     <div><dt>Lean mass</dt><dd>The lean-weight measure the model scales with: James LBM for Schnider, Al-Sallami fat-free mass for Eleveld. Marsh uses total weight only.</dd></div>
   </dl>
 </details>
-<p class="foot">For teaching and model comparison only, not for clinical dosing. The pump updates every 5 s. Effect-site mode gives the largest rate whose predicted Ce peak stays at or below target, then holds Ce at target. BIS uses the Eleveld PD model (age-adjusted Ce50). Models: Marsh 1991, Schnider 1998/1999, Eleveld 2018. Opioids: fentanyl and alfentanil Scott &amp; Stanski 1987 (alfentanil ke0 0.77, Stanski &amp; Shafer 1995), remifentanil Minto 1997. Opioid % of EC50 uses EEG EC50s (Scott, Ponganis &amp; Stanski 1985; Minto 1997): a relative potency scale, well above analgesic concentrations.</p>
+<p class="foot">For teaching and model comparison only, not for clinical dosing. The pump updates every 5 s. Effect-site mode gives the largest rate whose predicted Ce peak stays at or below target, then holds Ce at target. BIS uses the Eleveld PD model (age-adjusted Ce50). Models: Marsh 1991, Schnider 1998/1999, Eleveld 2018. Opioids: fentanyl and alfentanil Scott &amp; Stanski 1987 (alfentanil ke0 0.77, Stanski &amp; Shafer 1995), remifentanil Minto 1997 or Eleveld 2017. Opioid % of EC50 uses EEG EC50s (Scott, Ponganis &amp; Stanski 1985; Minto 1997; Eleveld 2017): a relative potency scale, well above analgesic concentrations.</p>
 
 <script>
 // ---------- PK engine: Marsh, Schnider, Eleveld propofol; plasma & effect-site TCI ----------
@@ -261,10 +261,17 @@ const MODELS = {
   // opioids: amounts in µg, volumes in L, so concentrations come out in ng/mL
   fentanyl:  { label: 'Fentanyl (Scott & Stanski)', short: 'Fentanyl', group: 'opioid', rateUnit: 'µg/kg/h', rateMul: 60, tci: false },
   alfentanil:{ label: 'Alfentanil (Scott & Stanski)', short: 'Alfentanil', group: 'opioid', rateUnit: 'µg/kg/min', rateMul: 1, tci: false },
-  remi:      { label: 'Remifentanil (Minto)', short: 'Remifentanil', group: 'opioid', rateUnit: 'µg/kg/min', rateMul: 1, tci: true }
+  remi:      { label: 'Remifentanil (Minto)', short: 'Remi (Minto)', group: 'opioid', rateUnit: 'µg/kg/min', rateMul: 1, tci: true },
+  remi_eleveld: { label: 'Remifentanil (Eleveld)', short: 'Remi (Eleveld)', group: 'opioid', rateUnit: 'µg/kg/min', rateMul: 1, tci: true }
 };
 // EEG EC50s (ng/mL): Scott, Ponganis & Stanski 1985 (fentanyl, alfentanil); Minto 1997 (remifentanil, age-adjusted)
-function opioidEC50(model, age) { return model === 'fentanyl' ? 6.9 : model === 'alfentanil' ? 520 : 13.1 - 0.148 * (age - 40); }
+// remifentanil (Eleveld 2017): spectral-edge Ce50 12.7 ng/mL, no age term
+function opioidEC50(model, age) { return model === 'fentanyl' ? 6.9 : model === 'alfentanil' ? 520 : model === 'remi_eleveld' ? 12.7 : 13.1 - 0.148 * (age - 40); }
+// Al-Sallami fat-free mass (used by both Eleveld models)
+function alSallamiFFM(age, w, bmi, male) {
+  return male ? (0.88 + 0.12 / (1 + (age / 13.4) ** -12.7)) * 9270 * w / (6680 + 216 * bmi)
+              : (1.11 - 0.11 / (1 + (age / 7.1) ** -1.1)) * 9270 * w / (8780 + 244 * bmi);
+}
 
 function jamesLBM(w, h, male) {
   return male ? 1.1 * w - 128 * (w / h) ** 2 : 1.07 * w - 148 * (w / h) ** 2;
@@ -284,6 +291,23 @@ function modelParams(run) {
   } else if (run.model === 'alfentanil') {
     // Scott & Stanski 1987 PK; ke0 0.77 as paired by Stanski & Shafer 1995
     p = { V1: 2.185, k10: 0.195 / 2.185, k12: 0.656, k13: 0.113, k21: 0.214, k31: 0.017, ke0: 0.77 };
+  } else if (run.model === 'remi_eleveld') {
+    // Eleveld 2017 (Anesthesiology 126:1005), equations as in Vandemoortele 2022 Table 3
+    const sig = (x, e50, g) => x ** g / (x ** g + e50 ** g);
+    const fage = x => Math.exp(x * (age - 35));
+    const FFM = alSallamiFFM(age, w, bmi, male), FFMr = alSallamiFFM(35, 70, 70 / 1.7 ** 2, true), size = FFM / FFMr;
+    const fmat = sig(w, 2.88, 2) / sig(70, 2.88, 2);
+    const fsex = male ? 1 : 1 + 0.47 * sig(age, 12, 6) * (1 - sig(age, 45, 6));
+    const V1 = 5.81 * size * fage(-0.00554);
+    const V2 = 8.82 * size * fage(-0.00327) * fsex;
+    const V3 = 5.03 * size * fage(-0.0315) * Math.exp(-0.0260 * (w - 70));
+    const CL = 2.58 * size ** 0.75 * fmat * fsex * fage(-0.00327);
+    const Q2 = 1.72 * (V2 / 8.82) ** 0.75 * fage(-0.00554) * fsex;
+    const Q3 = 0.124 * (V3 / 5.03) ** 0.75 * fage(-0.00554);
+    const ke0 = 1.09 * fage(-0.0289);
+    p = { V1, V2, V3, CL, Q2, Q3, ke0, lean: FFM, leanLabel: 'FFM (Al-Sallami)' };
+    if (w > 106) warnings.push('Weight above the Eleveld remifentanil study range (up to 106 kg)');
+    if (age > 85) warnings.push('Age above the Eleveld remifentanil study range (up to 85 y)');
   } else if (run.model === 'remi') {
     // Minto 1997
     const L = jamesLBM(w, h, male);
@@ -644,7 +668,7 @@ function renderBoard() {
       <div class="pumpcol">${pumpHTML(r)}</div>
       <div class="plotcol" id="r${r.id}-plot"></div></section>`).join('') +
     (state.runs.length ? '' : OP()
-      ? `<div class="empty"><h2>No opioid simulations yet</h2><p>Enter the patient above, press Start Simulation and choose fentanyl, alfentanil or remifentanil. Click the chart to add boluses and infusions (or use remifentanil TCI). Effect is shown as a % of each drug's EEG EC50, so different opioids compare on one scale.</p></div>`
+      ? `<div class="empty"><h2>No opioid simulations yet</h2><p>Enter the patient above, press Start Simulation and choose fentanyl, alfentanil or remifentanil (Minto or Eleveld). Click the chart to add boluses and infusions (or use remifentanil TCI). Effect is shown as a % of each drug's EEG EC50, so different opioids compare on one scale.</p></div>`
       : `<div class="empty"><h2>No simulations yet</h2><p>Enter the patient above, press Start Simulation and choose a model. Then click the chart to set pump targets over time. Every run uses the same patient.</p></div>`) +
     `<div class="addrow"><button type="button" id="add" class="primary"${state.runs.length >= MAX_RUNS ? ' disabled' : ''}>${state.runs.length ? 'Run comparison' : 'Start Simulation'}</button>${state.runs.length ? `<button type="button" id="addpt" class="primary"${state.runs.length >= MAX_RUNS ? ' disabled' : ''}>Compare another patient</button>` : ''}${state.runs.length > 1 ? '<button type="button" id="sbs" class="sbs-btn" disabled title="Set targets on at least two runs first"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Animate side by side</button>' : ''}<span>${state.runs.length >= MAX_RUNS ? 'Up to 4 runs.' : state.runs.length ? 'Run comparison adds a blank run for the shared patient. Compare another patient adds a blank run with its own age, weight, height and sex.' : ''}</span></div>`;
   drawAll();
@@ -854,7 +878,7 @@ function openPop(r, i) {
   setTimeout(() => cIn.focus(), 0); cIn.select && cIn.select();
 }
 // ---------- opioid dosing editor (bolus or infusion rate) ----------
-const DOSE_DEF = { fentanyl: { bolus: 100, inf: 1, bStep: 5, iStep: 0.25 }, alfentanil: { bolus: 1000, inf: 0.5, bStep: 50, iStep: 0.05 }, remi: { bolus: 50, inf: 0.15, bStep: 5, iStep: 0.01 } };
+const DOSE_DEF = { fentanyl: { bolus: 100, inf: 1, bStep: 5, iStep: 0.25 }, alfentanil: { bolus: 1000, inf: 0.5, bStep: 50, iStep: 0.05 }, remi: { bolus: 50, inf: 0.15, bStep: 5, iStep: 0.01 }, remi_eleveld: { bolus: 50, inf: 0.15, bStep: 5, iStep: 0.01 } };
 function openEvtPop(r, i, tNew) {
   closePop();
   const m = MODELS[r.model], d = DOSE_DEF[r.model], adding = i == null, mul = m.rateMul || 1;
@@ -1324,7 +1348,7 @@ function showBMI() {
   const p = state.patient, ok = ['age', 'weight', 'height'].every(k => +document.getElementById(PT[k]).value > 0) && p.sex;
   const b = p.weight / (p.height / 100) ** 2;
   document.getElementById('p-bmi').innerHTML = !ok ? '' : OP()
-    ? `<span>BMI <b>${b.toFixed(1)}</b></span><span title="EEG EC50 for remifentanil at this age (Minto 1997). Fentanyl 6.9 and alfentanil 520 ng/mL are fixed adult values.">Remifentanil EC50 <b>${opioidEC50('remi', +p.age).toFixed(1)}</b> ng/mL</span>`
+    ? `<span>BMI <b>${b.toFixed(1)}</b></span><span title="EEG EC50 for remifentanil at this age with the Minto model (Minto 1997). Eleveld remifentanil uses a fixed 12.7 ng/mL; fentanyl 6.9 and alfentanil 520 ng/mL are fixed adult values.">Remi (Minto) EC50 <b>${opioidEC50('remi', +p.age).toFixed(1)}</b> ng/mL</span>`
     : `<span>BMI <b>${b.toFixed(1)}</b></span><span title="Effect-site concentration for 50% of maximal BIS effect, Eleveld PD model (age-adjusted)">Ce50 <b>${eleveldCe50(+p.age).toFixed(2)}</b> µg/mL</span>`;
 }
 for (const [k, id] of Object.entries(PT)) document.getElementById(id).addEventListener(k === 'sex' ? 'change' : 'input', e => {
@@ -1348,7 +1372,7 @@ document.getElementById('reset').addEventListener('click', () => {
 // ---------- Propofol | Opioids switch ----------
 const SCREEN_TEXT = {
   propofol: ['Propofol TCI simulator', 'Start a simulation, then click its chart to add a target change at that time. Drag a handle to move it, or click it to type exact values.'],
-  opioid: ['Opioid simulator', 'Compare fentanyl, alfentanil and remifentanil. Click a chart to add a bolus or infusion change (or a remifentanil TCI target). Effect is shown as a % of each drug’s EEG EC50.']
+  opioid: ['Opioid simulator', 'Compare fentanyl, alfentanil and remifentanil (Minto or Eleveld). Click a chart to add a bolus or infusion change (or a remifentanil TCI target). Effect is shown as a % of each drug’s EEG EC50.']
 };
 function setScreen(kind) {
   if (state.kind === kind) return;
