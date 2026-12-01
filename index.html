@@ -172,6 +172,12 @@ button.primary:hover:not(:disabled) { border-color: #8ae6f2; background: #5adbec
 .tl { position: relative; height: 14px; margin-top: 12px; background: var(--field); border: 1px solid var(--fieldline); border-radius: 7px; cursor: pointer; touch-action: none; }
 .tl-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); opacity: 0.55; border-radius: 7px; }
 .tl-mark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; background: var(--ink); border-radius: 2px; }
+.own-pt { margin: 0; padding: 6px 8px 8px; border: 1px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 7%, transparent); display: grid; gap: 6px; }
+.own-pt legend { padding: 0 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.pt4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.pt4 label { display: grid; gap: 1px; font-size: 11px; color: var(--ink-2); }
+.pt-info { font-size: 12px; color: var(--ink-2); }
+.pt-info b { color: var(--ink); }
 details.params { margin: 0 16px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
 details.params summary { cursor: pointer; font-weight: 600; font-family: var(--font-display); font-size: 14px; }
 table { border-collapse: collapse; width: 100%; margin-top: 8px; }
@@ -203,7 +209,7 @@ td.n, th.n { text-align: right; }
     <button id="reset" class="ghost" type="button">Clear all</button>
   </div>
   <fieldset class="patient">
-    <legend>Patient (all runs)</legend>
+    <legend>Shared patient</legend>
     <label for="p-age">Age <input id="p-age" type="number" min="0.1" max="100" step="1"> y</label>
     <label for="p-weight">Weight <input id="p-weight" type="number" min="1" max="250" step="1"> kg</label>
     <label for="p-height">Height <input id="p-height" type="number" min="40" max="230" step="1"> cm</label>
@@ -443,6 +449,7 @@ function emptyState() {
 }
 let state = emptyState();
 function save() {}
+const patientOf = r => r.patient || state.patient; // a run may have its own patient; otherwise the shared one
 const color = () => 'var(--run)'; // one colour scheme for every run, so lanes compare directly
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const freeSlot = () => [0, 1, 2, 3].find(s => !state.runs.some(r => r.slot === s));
@@ -455,12 +462,12 @@ let scales = { conc: 6, rate: 200, rateClipped: false, rateMax: 0 };
 
 function simAll() {
   const o = { duration: dur(), conc: state.conc, maxRate: state.maxRate, wakeCe: state.wakeCe };
-  for (const r of state.runs) { r.schedule.sort((a, b) => a.t - b.t); results[r.id] = simulate({ ...r, ...state.patient, sampling: 'arterial' }, o); }
+  for (const r of state.runs) { r.schedule.sort((a, b) => a.t - b.t); results[r.id] = simulate({ ...r, ...patientOf(r), sampling: 'arterial' }, o); }
   computeScales();
 }
 function simOne(r) {
   const o = { duration: dur(), conc: state.conc, maxRate: state.maxRate, wakeCe: state.wakeCe };
-  results[r.id] = simulate({ ...r, ...state.patient, sampling: 'arterial' }, o);
+  results[r.id] = simulate({ ...r, ...patientOf(r), sampling: 'arterial' }, o);
 }
 function computeScales() {
   let tmax = 0, cemax = 0, rAll = 0; const nz = [];
@@ -488,6 +495,13 @@ function pumpHTML(r) {
   const seg = (k, v, l) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${r[k] === v}">${l}</button>`;
   return `<div class="head"><input class="name" id="r${id}-name" type="text" value="${esc(r.name)}" data-k="name" aria-label="Run name">
       <button type="button" class="ghost" data-act="remove" aria-label="Remove ${esc(r.name)}">✕</button></div>
+    ${r.patient ? `<fieldset class="own-pt"><legend>Own patient</legend>
+      <div class="pt4">
+        <label for="r${id}-age">Age, y<input id="r${id}-age" type="number" min="0.1" max="100" step="1" value="${r.patient.age}" data-pk="age"></label>
+        <label for="r${id}-wt">kg<input id="r${id}-wt" type="number" min="1" max="250" step="1" value="${r.patient.weight}" data-pk="weight"></label>
+        <label for="r${id}-ht">cm<input id="r${id}-ht" type="number" min="40" max="230" step="1" value="${r.patient.height}" data-pk="height"></label>
+        <label for="r${id}-sx">Sex<select id="r${id}-sx" data-pk="sex">${opt('M', 'M', r.patient.sex)}${opt('F', 'F', r.patient.sex)}</select></label>
+      </div><div class="pt-info" id="r${id}-ptinfo"></div></fieldset>` : ''}
     <select id="r${id}-model" data-k="model" aria-label="Model">${Object.entries(MODELS).map(([k, m]) => opt(k, m.label, r.model)).join('')}</select>
     <div class="seg" role="group" aria-label="Targeting">${seg('mode', 'plasma', 'Plasma target')}${seg('mode', 'effect', 'Effect-site target')}</div>
     ${isE ? `<label class="field1">Opioids co-administered<div class="seg">${seg('opiates', false, 'No')}${seg('opiates', true, 'Yes')}</div></label>` : ''}
@@ -503,7 +517,7 @@ function renderBoard() {
       <div class="pumpcol">${pumpHTML(r)}</div>
       <div class="plotcol" id="r${r.id}-plot"></div></section>`).join('') +
     (state.runs.length ? '' : `<div class="empty"><h2>No simulations yet</h2><p>Enter the patient above, press Start Simulation and choose a model. Then click the chart to set pump targets over time. Every run uses the same patient.</p></div>`) +
-    `<div class="addrow"><button type="button" id="add" class="primary"${state.runs.length >= MAX_RUNS ? ' disabled' : ''}>${state.runs.length ? 'Run comparison' : 'Start Simulation'}</button>${state.runs.length > 1 ? '<button type="button" id="sbs" class="sbs-btn" disabled title="Set targets on at least two runs first"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Animate side by side</button>' : ''}<span>${state.runs.length >= MAX_RUNS ? 'Up to 4 runs.' : state.runs.length ? 'Adds a new, blank run for the same patient.' : ''}</span></div>`;
+    `<div class="addrow"><button type="button" id="add" class="primary"${state.runs.length >= MAX_RUNS ? ' disabled' : ''}>${state.runs.length ? 'Run comparison' : 'Start Simulation'}</button>${state.runs.length ? `<button type="button" id="addpt" class="primary"${state.runs.length >= MAX_RUNS ? ' disabled' : ''}>Compare another patient</button>` : ''}${state.runs.length > 1 ? '<button type="button" id="sbs" class="sbs-btn" disabled title="Set targets on at least two runs first"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Animate side by side</button>' : ''}<span>${state.runs.length >= MAX_RUNS ? 'Up to 4 runs.' : state.runs.length ? 'Run comparison adds a blank run for the shared patient. Compare another patient adds a blank run with its own age, weight, height and sex.' : ''}</span></div>`;
   drawAll();
 }
 
@@ -553,7 +567,7 @@ function drawLane(r) {
     if (state.ghost) for (const q of state.runs) { if (q === r) continue; const rq = results[q.id]; if (!rq || rq.error) continue;
       s += `<path d="${path(rq.out.t, rq.out.ce, Yc, false, every)}" fill="none" stroke="var(--ghost)" stroke-width="1.25"/>`; }
     // patient's Ce50 (Eleveld PD, age-adjusted)
-    const ce50 = eleveldCe50(+state.patient.age);
+    const ce50 = eleveldCe50(+patientOf(r).age);
     if (ce50 <= scales.conc) s += `<line x1="${G.l}" x2="${W - G.r}" y1="${Yc(ce50)}" y2="${Yc(ce50)}" stroke="var(--ce50)" stroke-width="1.5" stroke-dasharray="1.5 4" stroke-linecap="round" pointer-events="none"/><text x="${W - G.r - 4}" y="${Yc(ce50) + 13}" text-anchor="end" class="lbl" style="fill: var(--ce50)">Ce50 ${ce50.toFixed(2)}</text>`;
     // Cp (thin) and Ce (thick)
     s += `<path d="${path(o.t, o.cp, Yc, false, every)}" fill="none" stroke="var(--cp)" stroke-width="1.25"/>`;
@@ -586,13 +600,19 @@ function drawLane(r) {
   updateRead(r);
 }
 
+function ptInfo(r) {
+  const el = document.getElementById(`r${r.id}-ptinfo`); if (!el || !r.patient) return;
+  const p = r.patient, b = p.weight / (p.height / 100) ** 2;
+  el.innerHTML = isFinite(b) && b > 0 ? `BMI <b>${b.toFixed(1)}</b> · Ce50 <b>${eleveldCe50(+p.age).toFixed(2)}</b> µg/mL` : '';
+}
 function renderSide() {
+  for (const r of state.runs) ptInfo(r);
   const sb = document.getElementById('sbs'); if (sb) { const ok = animatable().length > 1; sb.disabled = !ok; sb.title = ok ? 'Play every run with targets together' : 'Set targets on at least two runs first'; }
   for (const r of state.runs) {
     const res = results[r.id], st = document.getElementById(`r${r.id}-stats`), ch = document.getElementById(`r${r.id}-chips`);
     if (!st) continue;
     if (!res || res.error) { st.innerHTML = ''; ch.innerHTML = res ? `<div class="chip err">✕ ${esc(res.error)}</div>` : ''; continue; }
-    const s = res.s, w = +state.patient.weight;
+    const s = res.s, w = +patientOf(r).weight;
     st.innerHTML = `<span>To Ce 95% of target: <b>${fmtMin(s.tReach)}</b> min, <b>${s.doseReach == null ? '—' : s.doseReach.toFixed(0)}</b> mg${s.doseReach == null ? '' : ` (${(s.doseReach / w).toFixed(2)} mg/kg)`}</span>
       <span>Total <b>${s.total.toFixed(0)}</b> mg (${(s.total / state.conc).toFixed(1)} mL) · peak Cp <b>${s.peakCp.toFixed(1)}</b></span>
       <span>Ce ≤ ${state.wakeCe} after stop: <b>${s.wake == null ? 'no stop' : fmtMin(s.wake)}</b>${s.wake == null || s.wake === Infinity ? '' : ' min'}</span>`;
@@ -745,12 +765,18 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('.pop') &&
 const laneRun = el => { const l = el.closest('.lane'); return l && state.runs.find(r => r.id === +l.dataset.id); };
 board.addEventListener('input', e => {
   if (e.target.closest('.pop')) return;
+  if (e.target.dataset.pk && e.target.dataset.pk !== 'sex') {
+    const r = laneRun(e.target), v = +e.target.value; if (!r || !(v > 0)) return;
+    r.patient[e.target.dataset.pk] = v; ptInfo(r);
+    clearTimeout(board._t); board._t = setTimeout(() => { simAll(); drawAll(); }, 120); return;
+  }
   const r = laneRun(e.target); const k = e.target.dataset.k; if (!r || !k || k === 'model' || k === 'sex') return;
   r[k] = e.target.type === 'number' ? +e.target.value : e.target.value;
   if (k === 'name') { save(); renderParams(); return; }
   clearTimeout(board._t); board._t = setTimeout(() => { save(); simAll(); drawAll(); }, 120);
 });
 board.addEventListener('change', e => {
+  if (e.target.dataset.pk === 'sex') { const r = laneRun(e.target); if (r) { r.patient.sex = e.target.value; ptInfo(r); simAll(); drawAll(); } return; }
   const r = laneRun(e.target); const k = e.target.dataset.k; if (!r || (k !== 'model' && k !== 'sex')) return;
   r[k] = e.target.value;
   if (k === 'model') r.mode = r.model === 'marsh_dip' ? 'plasma' : 'effect'; // each model's default targeting
@@ -759,6 +785,13 @@ board.addEventListener('change', e => {
 board.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.closest('.pop')) return;
   if (b.id === 'sbs') { openAnim(animatable(), b); return; }
+  if (b.id === 'addpt') {
+    if (state.runs.length >= MAX_RUNS) return; const slot = freeSlot();
+    state.runs.push({ id: state.nextId++, slot, name: 'Run ' + LETTERS[slot], model: 'eleveld', mode: 'effect', opiates: false, schedule: [{ t: 0, c: 0 }], patient: { ...state.patient } });
+    save(); simAll(); renderBoard();
+    const f = document.getElementById(`r${state.runs[state.runs.length - 1].id}-age`); if (f) { f.focus(); f.select(); }
+    return;
+  }
   if (b.id === 'add') {
     if (state.runs.length >= MAX_RUNS) return; const slot = freeSlot();
     // every new run starts clean; the shared patient applies automatically
@@ -788,7 +821,7 @@ board.addEventListener('click', e => {
 function closeLog() { const d = document.getElementById('log-dlg'); if (d) { const back = d._back; d.remove(); if (back) back.focus(); } }
 function openLog(r, opener) {
   closeLog();
-  const res = results[r.id], w = +state.patient.weight;
+  const res = results[r.id], pt = patientOf(r), w = +pt.weight;
   const steps = r.schedule.slice().sort((a, b) => a.t - b.t).filter((s, i) => !(i === 0 && s.c === 0));
   let rows = '';
   if (!res || res.error) rows = `<tr><td colspan="5">${esc(res ? res.error : 'No results yet.')}</td></tr>`;
@@ -810,7 +843,7 @@ function openLog(r, opener) {
   const d = document.createElement('div');
   d.id = 'log-dlg'; d.className = 'dlg-back'; d._back = opener;
   d.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="log-h">
-    <div class="dlg-head"><div><h2 id="log-h">${esc(r.name)} · summary</h2><p>${MODELS[r.model].label} · ${r.mode === 'effect' ? 'effect-site' : 'plasma'} targeting · ${state.patient.age} y, ${state.patient.weight} kg, ${state.patient.height} cm, ${state.patient.sex === 'M' ? 'male' : 'female'}</p></div>
+    <div class="dlg-head"><div><h2 id="log-h">${esc(r.name)} · summary</h2><p>${MODELS[r.model].label} · ${r.mode === 'effect' ? 'effect-site' : 'plasma'} targeting · ${r.patient ? 'own patient: ' : ''}${pt.age} y, ${pt.weight} kg, ${pt.height} cm, ${pt.sex === 'M' ? 'male' : 'female'}</p></div>
       <button type="button" class="ghost dlg-x" data-close aria-label="Close">✕</button></div>
     <div class="scroll"><table class="logtable"><thead><tr><th class="n">Time</th><th>Intervention</th><th class="n">Total dose so far</th><th class="n">Cp, µg/mL</th><th class="n">Ce, µg/mL</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="dlg-foot"><p class="dlg-note">Dose, Cp and Ce are the values at the moment of each change, before it takes effect.</p>
@@ -864,7 +897,7 @@ function openAnim(runsIn, opener) {
       <text id="${I('m-' + key)}" x="${b.cx}" y="${b.y + b.s + 80}" text-anchor="middle" class="t-val"></text>
     </g>`;
     const html = `<section class="anim-panel" aria-label="${esc(r.name)}">
-      ${multi ? `<div class="ap-head"><h3>${esc(r.name)} <span>${MODELS[r.model].label} · ${r.mode === 'effect' ? 'effect-site' : 'plasma'}</span></h3><span class="ap-target" id="${I('tg')}"></span></div>` : ''}
+      ${multi ? `<div class="ap-head"><h3>${esc(r.name)} <span>${MODELS[r.model].label} · ${r.mode === 'effect' ? 'effect-site' : 'plasma'} · ${patientOf(r).age} y, ${patientOf(r).weight} kg${r.patient ? ' (own patient)' : ''}</span></h3><span class="ap-target" id="${I('tg')}"></span></div>` : ''}
       <div class="anim-stage"><svg viewBox="0 0 ${VB.w} ${VB.h}" role="img" aria-label="${esc(r.name)}: animated compartment model showing drug moving between V1, V2, V3, the effect site and elimination">
       <defs><marker id="${I('ah')}" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--ink-2)"/></marker></defs>
       <rect x="${P.x}" y="${P.y}" width="${P.w}" height="${P.h}" rx="8" class="box"/>
@@ -908,7 +941,7 @@ function openAnim(runsIn, opener) {
   d.id = 'anim-dlg'; d.className = 'dlg-back'; d._back = opener;
   d.innerHTML = `<div class="dlg anim${multi ? ' multi' : ''}" role="dialog" aria-modal="true" aria-labelledby="anim-h">
     <div class="dlg-head"><div><h2 id="anim-h">${multi ? `Side by side · ${runs.map(r => esc(r.name)).join(', ')}` : esc(r0.name) + ' · inside the model'}</h2>
-      <p>${multi ? '' : `${MODELS[r0.model].label} · ${r0.mode === 'effect' ? 'effect-site' : 'plasma'} targeting · `}${state.patient.age} y, ${state.patient.weight} kg. Tank areas are to scale with volume${multi ? ' (same scale in every panel)' : ''}; a full tank = ${ctop} µg/mL.</p></div>
+      <p>${multi ? '' : `${MODELS[r0.model].label} · ${r0.mode === 'effect' ? 'effect-site' : 'plasma'} targeting · `}${multi ? (runs.some(r => r.patient) ? 'Patients differ between panels. ' : `${state.patient.age} y, ${state.patient.weight} kg. `) : `${patientOf(r0).age} y, ${patientOf(r0).weight} kg. `}Tank areas are to scale with volume${multi ? ' (same scale in every panel)' : ''}; a full tank = ${ctop} µg/mL.</p></div>
       <button type="button" id="an-close" class="an-close" data-close>Close animation</button></div>
     <div class="anim-grid">${panels.map(x => x.html).join('')}</div>
     <div class="anim-bar">
