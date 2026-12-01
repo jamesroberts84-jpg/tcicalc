@@ -51,6 +51,10 @@ header.top p { margin: 0; color: var(--ink-2); }
 .patient .bmi { color: var(--ink-2); font-size: 13px; display: flex; gap: 16px; }
 .patient .bmi b { font-weight: 700; font-size: 18px; color: var(--ink); }
 body.op .only-prop, body:not(.op) .only-op { display: none !important; }
+.meac-info { margin-top: 10px; font-size: 13px; color: var(--ink-2); max-width: 1100px; }
+.meac-info summary { cursor: pointer; color: var(--accent); font-weight: 600; width: max-content; }
+.meac-info p { margin: 6px 0 0; line-height: 1.5; }
+.meac-info b { color: var(--ink); }
 .titleblock { display: grid; gap: 4px; }
 .screen-switch { width: max-content; margin-bottom: 4px; }
 .screen-switch button { padding: 5px 16px; font-weight: 700; font-size: 13px; }
@@ -219,7 +223,7 @@ td.n, th.n { text-align: right; }
     <label for="g-rconc" class="only-op">Remifentanil syringe <input id="g-rconc" type="number" min="10" max="200" step="10"> µg/mL</label>
     <label for="g-max" class="only-tci">Max rate <input id="g-max" type="number" min="50" max="2000" step="50"> mL/h</label>
     <label for="g-wake" class="only-prop">Wake Ce <input id="g-wake" type="number" min="0.1" max="5" step="0.1"> µg/mL</label>
-    <label for="g-ghost"><input id="g-ghost" type="checkbox"> Show other runs' Ce</label>
+    <label for="g-ghost"><input id="g-ghost" type="checkbox"> Show other simulations' Ce</label>
     <label for="g-bis" class="only-prop"><input id="g-bis" type="checkbox"> Estimate BIS for Marsh/Schnider</label>
     <button id="reset" class="ghost" type="button">Clear all</button>
   </div>
@@ -231,12 +235,17 @@ td.n, th.n { text-align: right; }
     <label for="p-sex">Sex <select id="p-sex"><option value="M">Male</option><option value="F">Female</option></select></label>
     <span class="bmi" id="p-bmi"></span>
   </fieldset>
+  <details class="meac-info only-op">
+    <summary>What is MEAC?</summary>
+    <p><b>MEAC (minimum effective analgesic concentration)</b> is the lowest plasma opioid concentration at which a patient reports adequate pain relief. It is usually measured after surgery with patient-controlled analgesia: the patient presses for a dose when pain returns, and the concentration just before that press is taken as their MEAC. Because each drug has its own potency, showing every concentration as a <b>% of that drug's MEAC</b> puts fentanyl, alfentanil, remifentanil and oxycodone on one scale: 100% is roughly where an average patient starts to get adequate pain relief, 200% is twice that.</p>
+    <p>Values used: fentanyl 0.99 ng/mL, alfentanil 59 ng/mL (van den Nieuwenhuyzen 1993), remifentanil 1.2 ng/mL, oxycodone 75 ng/mL (Choi 2017). MEAC differs between patients by 3–5 times and with the type of surgery, so treat the scale as a guide for comparing drugs, not a dosing target. Intraoperative levels usually sit well above 100%, because surgical stimulation needs more than postoperative pain does.</p>
+  </details>
 </header>
 
 <div class="board" id="board"></div>
 
 <details class="params">
-  <summary>Model parameters for each run</summary>
+  <summary>Model parameters for each simulation</summary>
   <div class="scroll" id="params"></div>
   <dl class="gloss">
     <div><dt>V1</dt><dd>Central volume: the blood and well-perfused organs the drug mixes into first. It sets the size of the bolus needed to reach a plasma target.</dd></div>
@@ -654,7 +663,7 @@ function ticks(top, n) { const st = niceStep(top / n), out = []; for (let v = 0;
 
 // a clean run for the current screen
 function newRun(slot) {
-  const base = { id: state.nextId++, slot, name: 'Run ' + LETTERS[slot], opiates: false, schedule: [{ t: 0, c: 0 }], events: [] };
+  const base = { id: state.nextId++, slot, name: 'Simulation ' + LETTERS[slot], opiates: false, schedule: [{ t: 0, c: 0 }], events: [] };
   return OP() ? { ...base, model: 'fentanyl', mode: 'manual' } : { ...base, model: 'eleveld', mode: 'effect' };
 }
 // ---------- lanes ----------
@@ -662,7 +671,7 @@ function pumpHTML(r) {
   const id = r.id, isE = r.model === 'eleveld';
   const opt = (v, l, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`;
   const seg = (k, v, l) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${r[k] === v}">${l}</button>`;
-  return `<div class="head"><input class="name" id="r${id}-name" type="text" value="${esc(r.name)}" data-k="name" aria-label="Run name">
+  return `<div class="head"><input class="name" id="r${id}-name" type="text" value="${esc(r.name)}" data-k="name" aria-label="Simulation name">
       <button type="button" class="ghost" data-act="remove" aria-label="Remove ${esc(r.name)}">✕</button></div>
     ${r.patient ? `<fieldset class="own-pt"><legend>Own patient</legend>
       <div class="pt4">
@@ -689,8 +698,8 @@ function renderBoard() {
       <div class="plotcol" id="r${r.id}-plot"></div></section>`).join('') +
     (state.runs.length ? '' : OP()
       ? `<div class="empty"><h2>No opioid simulations yet</h2><p>Enter the patient above, press Start Simulation and choose fentanyl, alfentanil, remifentanil (Minto or Eleveld) or oxycodone. Click the chart to add boluses and infusions (or use remifentanil TCI). Concentrations are shown as a % of each drug's minimum effective analgesic concentration (MEAC), so 100% means roughly adequate pain relief for an average patient.</p></div>`
-      : `<div class="empty"><h2>No simulations yet</h2><p>Enter the patient above, press Start Simulation and choose a model. Then click the chart to set pump targets over time. Every run uses the same patient.</p></div>`) +
-    `<div class="addrow"><button type="button" id="add" class="primary"${state.runs.length >= MAX_RUNS ? ' disabled' : ''}>${state.runs.length ? 'Run comparison' : 'Start Simulation'}</button>${state.runs.length ? `<button type="button" id="addpt" class="primary"${state.runs.length >= MAX_RUNS ? ' disabled' : ''}>Compare another patient</button>` : ''}${state.runs.length > 1 ? '<button type="button" id="sbs" class="sbs-btn" disabled title="Set targets on at least two runs first"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Animate side by side</button>' : ''}<span>${state.runs.length >= MAX_RUNS ? 'Up to 4 runs.' : state.runs.length ? 'Run comparison adds a blank run for the shared patient. Compare another patient adds a blank run with its own age, weight, height and sex.' : ''}</span></div>`;
+      : `<div class="empty"><h2>No simulations yet</h2><p>Enter the patient above, press Start Simulation and choose a model. Then click the chart to set pump targets over time. Every simulation uses the same patient unless you choose Compare another patient.</p></div>`) +
+    `<div class="addrow"><button type="button" id="add" class="primary"${state.runs.length >= MAX_RUNS ? ' disabled' : ''}>${state.runs.length ? 'Compare the same patient' : 'Start Simulation'}</button>${state.runs.length ? `<button type="button" id="addpt" class="primary"${state.runs.length >= MAX_RUNS ? ' disabled' : ''}>Compare another patient</button>` : ''}${state.runs.length > 1 ? '<button type="button" id="sbs" class="sbs-btn" disabled title="Set targets on at least two simulations first"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Animate side by side</button>' : ''}<span>${state.runs.length >= MAX_RUNS ? 'Up to 4 simulations.' : state.runs.length ? 'Compare the same patient adds a blank simulation for the shared patient. Compare another patient adds a blank simulation with its own age, weight, height and sex.' : ''}</span></div>`;
   drawAll();
 }
 
@@ -825,7 +834,7 @@ function ptInfo(r) {
 }
 function renderSide() {
   for (const r of state.runs) ptInfo(r);
-  const sb = document.getElementById('sbs'); if (sb) { const ok = animatable().length > 1; sb.disabled = !ok; sb.title = ok ? 'Play every run with targets together' : 'Set targets on at least two runs first'; }
+  const sb = document.getElementById('sbs'); if (sb) { const ok = animatable().length > 1; sb.disabled = !ok; sb.title = ok ? 'Play every simulation with targets together' : 'Set targets on at least two simulations first'; }
   for (const r of state.runs) {
     const res = results[r.id], st = document.getElementById(`r${r.id}-stats`), ch = document.getElementById(`r${r.id}-chips`);
     if (!st) continue;
@@ -1097,7 +1106,7 @@ board.addEventListener('click', e => {
   if (act === 'log') { openLog(r, b); return; }
   if (act === 'clone' && state.runs.length < MAX_RUNS) {
     const slot = freeSlot(), copy = JSON.parse(JSON.stringify(r));
-    Object.assign(copy, { id: state.nextId++, slot, name: 'Run ' + LETTERS[slot] });
+    Object.assign(copy, { id: state.nextId++, slot, name: 'Simulation ' + LETTERS[slot] });
     state.runs.splice(state.runs.indexOf(r) + 1, 0, copy);
   } else if (act === 'remove') state.runs = state.runs.filter(x => x !== r);
   else if (act === 'sched-all') for (const x of state.runs) { x.schedule = r.schedule.map(s => ({ ...s })); x.events = (r.events || []).map(s => ({ ...s })); if (OP() && !MODELS[x.model].tci) x.mode = 'manual'; else if (OP()) x.mode = r.mode; }
