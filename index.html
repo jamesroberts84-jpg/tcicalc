@@ -1262,19 +1262,20 @@ function openAnim(runsIn, opener) {
   // the padding grows with BMI. Each layer glows brighter as its concentration rises (same full scale as the tanks).
   function personFigure(r, I) {
     const pt = patientOf(r), bmi = +pt.weight / (+pt.height / 100) ** 2;
-    const pad = Math.max(3, Math.min(60, 4 + (bmi - 18) * 2.2));
+    const pad = Math.min(130, 4 + 0.9 * Math.max(0, bmi - 18) ** 1.4); // fat thickness, rising steeply with BMI
     const cx = 1170, y0 = 60, R = (x, y, w, h, rx) => `<rect x="${(cx + x).toFixed(1)}" y="${(y0 + y).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${rx.toFixed(1)}"/>`;
     const grow = (x, y, w, h, g, rx) => R(x - g, y - g * 0.5, w + 2 * g, h + g * 0.9, rx + g);
-    const lean = [[-12, 58, 24, 26], [-55, 80, 110, 222], [-89, 86, 28, 206], [61, 86, 28, 206], [-49, 298, 43, 208], [6, 298, 43, 208]];
-    const v2s = lean.map(([x, y, w, h]) => R(x, y, w, h, 5)).join('');
-    const v3s = [grow(-12, 58, 24, 26, pad * 0.35, 6), grow(-55, 80, 110, 222, pad, 12), grow(-89, 86, 28, 206, pad * 0.6, 8), grow(61, 86, 28, 206, pad * 0.6, 8),
-      grow(-49, 298, 43, 208, pad * 0.7, 8), grow(6, 298, 43, 208, pad * 0.7, 8),
-      `<ellipse cx="${cx}" cy="${y0 + 215}" rx="${(55 + pad * 1.5).toFixed(1)}" ry="${(72 + pad * 0.5).toFixed(1)}"/>`].join('');
-    const v1s = [R(-8, 56, 16, 246, 6), R(-80, 94, 160, 11, 5), R(-80, 94, 11, 186, 5), R(69, 94, 11, 186, 5), R(-34, 288, 68, 13, 6), R(-33, 288, 11, 208, 5), R(22, 288, 11, 208, 5)].join('');
+    const lean = [[-12, 58, 24, 26, 10], [-55, 80, 110, 222, 34], [-89, 86, 28, 206, 14], [61, 86, 28, 206, 14], [-49, 290, 43, 216, 21], [6, 290, 43, 216, 21]];
+    const v2s = lean.map(([x, y, w, h, rx]) => R(x, y, w, h, rx)).join('');
+    const E = (y, rx, ry) => `<ellipse cx="${cx}" cy="${y0 + y}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}"/>`;
+    const v3s = [grow(-12, 58, 24, 26, pad * 0.3, 10), grow(-55, 80, 110, 222, pad * 0.8, 34), grow(-89, 86, 28, 206, pad * 0.55, 14), grow(61, 86, 28, 206, pad * 0.55, 14),
+      grow(-49, 290, 43, 216, pad * 0.6, 21), grow(6, 290, 43, 216, pad * 0.6, 21),
+      E(205, 60 + pad * 1.35, 80 + pad * 0.55), E(300, 52 + pad * 1.05, 45 + pad * 0.45)].join('');
+    const v1s = [R(-8, 56, 16, 246, 8), R(-80, 94, 160, 11, 5.5), R(-80, 94, 11, 186, 5.5), R(69, 94, 11, 186, 5.5), R(-34, 288, 68, 13, 6.5), R(-33, 288, 11, 208, 5.5), R(22, 288, 11, 208, 5.5)].join('');
     const head = `<circle cx="${cx}" cy="${y0 + 30}" r="30"/>`;
-    const layer = (key, shapes, col) => `<g fill="none" stroke="${col}" stroke-width="3" stroke-opacity="0.75" stroke-linejoin="round">${shapes}</g><g fill="var(--plot)">${shapes}</g><g id="${I('pf-' + key)}" fill="${col}" fill-opacity="0.06">${shapes}</g>`;
+    const layer = (key, shapes, col) => `<g fill="none" stroke="${col}" stroke-width="5" stroke-opacity="0.75" stroke-linejoin="round">${shapes}</g><g fill="var(--plot)">${shapes}</g><g id="${I('pf-' + key)}" fill="${col}" opacity="0.06">${shapes}</g>`;
     const lg = (y, col, name, sub) => `<rect x="1006" y="${y - 10}" width="12" height="12" rx="3" fill="${col}" fill-opacity="0.8"/><text x="1024" y="${y}" class="t-val"><tspan class="t-name">${name}</tspan> ${sub}</text>`;
-    return `<g class="person" aria-hidden="true">
+    return `<g class="person" aria-hidden="true" transform="translate(${cx} ${CY - 20}) scale(0.5) translate(${-cx} ${-(y0 + 265)})">
       ${layer('v3', v3s, 'var(--fat)')}${layer('v2', v2s, 'var(--peri)')}${layer('v1', v1s, 'var(--cp)')}${layer('b', head, 'var(--ce)')}
       </g>
       <g aria-hidden="true"><text x="1006" y="22" class="t-name">Patient · BMI ${bmi.toFixed(1)}</text>${lg(24 + 18, 'var(--ce)', 'Head', 'effect site')}${lg(42 + 18, 'var(--cp)', 'Vessels', 'V1')}${lg(60 + 18, 'var(--peri)', 'Lean body', 'V2')}${lg(78 + 18, 'var(--fat)', 'Fat', 'V3')}</g>`;
@@ -1315,7 +1316,7 @@ function openAnim(runsIn, opener) {
     const fa = a => (a / mdiv).toFixed(mdiv > 1 ? 1 : 0);
     const setFill = (key, c0) => { const c = disp(c0), b = T[key], h = Math.min(c / ctop, 1) * b.s, el = $(I('fill-' + key)); el.setAttribute('y', b.y + b.s - h); el.setAttribute('height', h); $(I('edge-' + key)).classList.toggle('over', c > ctop); };
     setFill('v1', c1); setFill('v2', c2); setFill('v3', c3);
-    const glow = (key, c0) => $(I('pf-' + key)).setAttribute('fill-opacity', (0.06 + 0.84 * Math.min(Math.max(disp(c0), 0) / ctop, 1)).toFixed(3));
+    const glow = (key, c0) => $(I('pf-' + key)).setAttribute('opacity', (0.06 + 0.84 * Math.min(Math.max(disp(c0), 0) / ctop, 1)).toFixed(3));
     glow('v1', c1); glow('v2', c2); glow('v3', c3); glow('b', p.noEffect ? 0 : ce);
     const hb = p.noEffect ? 0 : Math.min(disp(ce) / ctop, 1) * B.r * 2; $(I('fill-b')).setAttribute('y', B.cy + B.r - hb); $(I('fill-b')).setAttribute('height', hb);
     const fc = c => p.opioid ? fmtC(c) : c.toFixed(2);
